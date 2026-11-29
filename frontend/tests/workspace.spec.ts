@@ -234,7 +234,7 @@ for(const width of [1440,1024,320])test(`criteria overview preserves details and
  }
  await table.evaluate(el=>{el.scrollTo({left:el.scrollWidth,behavior:'instant'});});await expect.poll(()=>table.evaluate(el=>el.scrollWidth-el.clientWidth-el.scrollLeft)).toBeLessThanOrEqual(1);const end=await project.boundingBox();expect(Math.abs(start!.x-end!.x)).toBeLessThanOrEqual(1);
  expect(await project.evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(255, 255, 255)',z:2});
- expect(await table.getByRole('columnheader',{name:'Project'}).evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(239, 244, 255)',z:3});
+ expect(await table.getByRole('columnheader',{name:'Project'}).evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(244, 246, 249)',z:3});
  expect(await second.getByText('Add at least two suppliers first.').evaluate(el=>{const region=el.closest('.table-scroll')!.getBoundingClientRect(),sticky=el.closest('tr')!.querySelector('td')!.getBoundingClientRect(),box=el.getBoundingClientRect();return box.left>=sticky.right-1&&box.right<=region.right+1&&el.scrollWidth<=el.clientWidth;})).toBe(true);
  await table.screenshot({path:`test-results/criteria-overview-right-${width}.png`});
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
@@ -284,7 +284,7 @@ for(const width of [1440,768,320])test(`evaluations table and filters remain usa
  }
  const middle=await project.boundingBox();expect(middle).not.toBeNull();expect(Math.abs(middle!.x-before!.x)).toBeLessThanOrEqual(1);
  expect(await project.evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor}))).toEqual({position:'sticky',background:'rgb(255, 255, 255)'});
- expect(await table.getByRole('columnheader',{name:'Project',exact:true}).evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(239, 244, 255)',z:3});
+ expect(await table.getByRole('columnheader',{name:'Project',exact:true}).evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(244, 246, 249)',z:3});
  await table.focus();await page.keyboard.press('Tab');
  for(const name of ['Continue Workflow','View Rankings','View Decision']){
   const button=row.getByRole('button',{name,exact:true});await expect(button).toBeFocused();
@@ -338,7 +338,7 @@ for(const width of [1440,320])test(`reports table and filters remain usable at $
  expect(await row.locator('td').evaluateAll(cells=>cells.every(cell=>cell.scrollWidth<=cell.clientWidth))).toBe(true);
  const before=await project.boundingBox();expect(before).not.toBeNull();
  expect(await project.evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(255, 255, 255)',z:2});
- expect(await table.getByRole('columnheader',{name:'Project',exact:true}).evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(239, 244, 255)',z:3});
+ expect(await table.getByRole('columnheader',{name:'Project',exact:true}).evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(244, 246, 249)',z:3});
  await table.screenshot({path:`test-results/reports-left-${width}.png`});
  await table.focus();expect(await table.evaluate(el=>getComputedStyle(el).outlineStyle)).not.toBe('none');
  if(await table.evaluate(el=>el.scrollWidth>el.clientWidth)){
@@ -419,7 +419,7 @@ for(const width of [1440,1024,320])test(`global suppliers table, disclosure and 
  await table.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
  const end=await supplierCell.boundingBox();expect(Math.abs(original!.x-end!.x)).toBeLessThanOrEqual(1);
  expect(await supplierCell.evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(255, 255, 255)',z:2});
- expect(await table.getByRole('columnheader',{name:'Supplier',exact:true}).evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(239, 244, 255)',z:3});
+ expect(await table.getByRole('columnheader',{name:'Supplier',exact:true}).evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(244, 246, 249)',z:3});
  await table.screenshot({path:`test-results/global-suppliers-right-${width}.png`});
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
  const second=table.getByRole('row').nth(2);await second.locator('summary').click();await expect(second.getByText('No description recorded.',{exact:true})).toBeVisible();

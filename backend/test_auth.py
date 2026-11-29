@@ -4,9 +4,21 @@ from uuid import uuid4
 import pytest
 from psycopg import sql
 from fastapi.testclient import TestClient
+from starlette.requests import Request
 import auth,database
 from app import app
 pytestmark=pytest.mark.auth_required
+
+
+def test_default_origins_allow_the_local_vite_fallback_port(monkeypatch):
+    monkeypatch.delenv('SDSS_ALLOWED_ORIGINS',raising=False)
+    request=lambda origin:Request({'type':'http','headers':[(b'origin',origin.encode())]})
+
+    auth.check_origin(request('http://127.0.0.1:5175'))
+    auth.check_origin(request('http://localhost:5175'))
+    with pytest.raises(auth.HTTPException) as error:
+        auth.check_origin(request('http://127.0.0.1:5176'))
+    assert error.value.status_code==403
 
 
 def test_passwords_roles_and_origins(monkeypatch):

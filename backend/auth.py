@@ -61,7 +61,7 @@ def public_user(row):
 
 
 def origins():
-    raw=os.getenv('SDSS_ALLOWED_ORIGINS','http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8000,http://localhost:8000')
+    raw=os.getenv('SDSS_ALLOWED_ORIGINS','http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5175,http://localhost:5175,http://127.0.0.1:8000,http://localhost:8000')
     from urllib.parse import urlsplit
     values=set(raw.split(','))
     for value in values:
