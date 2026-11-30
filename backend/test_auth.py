@@ -47,11 +47,11 @@ def test_real_sessions_permissions_account_lifecycle_and_attribution(monkeypatch
     def isolated():
         c=original();c.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(schema)));return c
     monkeypatch.setattr(database,'connect',isolated)
-    monkeypatch.setenv('SDSS_ALLOWED_ORIGINS','http://127.0.0.1:8000')
+    monkeypatch.setenv('SDSS_ALLOWED_ORIGINS','http://127.0.0.1:5175')
     secret='Initial password for test only 42!';changed='Replacement test password only 43!'
     clients=[]
     def client():
-        c=TestClient(app,base_url="http://127.0.0.1:8000");c.headers['Origin']='http://127.0.0.1:8000';clients.append(c);return c
+        c=TestClient(app,base_url="http://127.0.0.1:5175");c.headers['Origin']='http://127.0.0.1:5175';clients.append(c);return c
     def login(c,name,password=secret,status=200):
         r=c.post('/api/auth/login',json={'username':name,'password':password});assert r.status_code==status,r.text
         if status==200:c.headers['X-CSRF-Token']=r.json()['csrf_token']
@@ -75,7 +75,7 @@ def test_real_sessions_permissions_account_lifecycle_and_attribution(monkeypatch
         with isolated() as c:
             stored=c.execute('SELECT * FROM auth_sessions').fetchone();assert stored['token_hash']==auth.token_hash(raw) and raw!=stored['token_hash']
         a.headers.pop('X-CSRF-Token');req(a,'POST','/api/projects',{},403);a.headers['X-CSRF-Token']=auth.csrf_token(raw)
-        a.headers['Origin']='http://evil.example';req(a,'POST','/api/projects',{},403);a.headers['Origin']='http://127.0.0.1:8000'
+        a.headers['Origin']='http://evil.example';req(a,'POST','/api/projects',{},403);a.headers['Origin']='http://127.0.0.1:5175'
         malformed=a.post('/api/auth/change-password',json={'current_password':secret,'new_password':'short-secret'})
         assert malformed.status_code==422 and secret not in malformed.text and 'short-secret' not in malformed.text
         req(a,'PUT','/api/auth/users/'+admin['id'],{'display_name':'Administrator','role':'officer','active':True,'expected_updated_at':admin['updated_at']},422)
