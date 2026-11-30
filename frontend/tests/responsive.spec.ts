@@ -43,7 +43,7 @@ for(const width of [375,768])test(`navigation, forms, tables and review dialog f
  async function fits(){expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);}
  await page.goto('/#/dashboard');await expect(page.getByRole('heading',{name:'Recent project activity'})).toBeVisible();await fits();
  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Purchasing Projects',exact:true}).click();await expect(page.getByRole('heading',{name:'Purchasing Projects',exact:true})).toBeVisible();await fits();
- await page.getByRole('navigation').getByRole('button',{name:'Dashboard',exact:true}).click();await expect(page).toHaveURL(/dashboard/);
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Dashboard',exact:true}).click();await expect(page).toHaveURL(/dashboard/);
  await page.goto('/#/new');await page.getByLabel('Project Name').fill('Small screen project');await fits();
  await page.goto('/#/projects/p1/criteria');await expect(page.getByRole('button',{name:'Configure Product or Service Quality',exact:true})).toBeAttached();await fits();
  const criterionTable=page.getByRole('region',{name:'Scoring criteria table'});await criterionTable.focus();await page.keyboard.press('End');await page.getByRole('button',{name:'Configure Product or Service Quality',exact:true}).click();await expect(page.getByLabel('Criterion Name')).toHaveValue('Product or Service Quality');await fits();

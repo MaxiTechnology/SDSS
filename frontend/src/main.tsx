@@ -54,11 +54,20 @@ function Icon({ n, list = false }: { n: number; list?: boolean }) {
     </span>
   );
 }
+function readSidebarPreference() {
+  try {
+    return localStorage.getItem("ssdss-sidebar-collapsed") === "true";
+  } catch (error) {
+    console.warn("Could not read the sidebar preference.", error);
+    return false;
+  }
+}
 function App() {
   const preload=usePagePreload();
   const {user,signOut,changePassword}=useAuth();
   const canPrepare=user.role!=="approver",canManage=user.role==="administrator";
   const [route, setRoute] = useState(location.hash.slice(1));
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarPreference);
   const accountView=route==="/accounts";
   const workspaceInfo:Record<string,{title:string;subtitle:string}>= {
     '/suppliers':{title:'Suppliers',subtitle:'Find and manage supplier entries across purchasing projects.'},
@@ -103,8 +112,22 @@ function App() {
   const routeProjectId = detail ? route.split("/")[2] : "";
   const nestedView = supplierView || criteriaView || aiView || ahpView || weightingView || eligibilityView || reportView || decisionView || sensitivityView || rankingsView || matrixView;
   const stage = reportView || decisionView || sensitivityView || rankingsView || matrixView || eligibilityView ? 3 : criteriaView || weightingView || ahpView || aiView ? 2 : supplierView ? 1 : 0;
+  const pageTitle = formView
+    ? detail
+      ? reportView ? "Saved Decision Report" : decisionView ? "Final Purchasing Decision" : sensitivityView ? "Sensitivity Analysis" : rankingsView ? "Supplier Rankings" : matrixView ? "Supplier Evaluation Matrix" : eligibilityView ? "Supplier Eligibility Review" : aiView ? "AI Weight Suggestions" : ahpView ? "AHP Weighting" : weightingView ? "Manual Weighting" : criteriaView ? "Evaluation Criteria" : supplierView ? "Add Suppliers" : "Purchasing Project Details"
+      : "Create Purchasing Project"
+    : workspaceView ? workspaceInfo[route].title : accountView ? "User Accounts" : dashboardView ? "Dashboard" : "Purchasing Projects";
   function go(path: string) {
     location.hash = path;
+  }
+  function toggleSidebar() {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    try {
+      localStorage.setItem("ssdss-sidebar-collapsed", String(next));
+    } catch (error) {
+      console.warn("Could not save the sidebar preference.", error);
+    }
   }
   useEffect(() => {
     const f = () => setRoute(location.hash.slice(1));
@@ -215,14 +238,14 @@ function App() {
   const pages = Math.max(1, Math.ceil(visible.length / 6));
   useEffect(()=>{setPage(current=>Math.min(current,pages));},[pages]);
   return (
-    <div className="layout">
-      <aside>
-        <div className="brand" title="Supplier Selection Decision Support System">
-          <b>SS</b>
-          <div>
+    <div className={`layout${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+      <aside className="app-sidebar" id="app-sidebar">
+        <button type="button" className="brand" aria-label="SSDSS Dashboard" onClick={() => go("/dashboard")}>
+          <b aria-hidden="true">SS</b>
+          <span className="brand-label">
             SSDSS<small>SUPPLIER SELECTION</small>
-          </div>
-        </div>
+          </span>
+        </button>
         <p className="suite">PROCUREMENT SUITE</p>
         <nav className="main-navigation" aria-label="Main navigation">
           {[
@@ -240,12 +263,15 @@ function App() {
               onPointerEnter={()=>{if(i>=2&&i<=6&&(i!==6||canManage))preload(i===6?'/api/auth/users':`/api/workspace/${['suppliers','templates','evaluations','reports'][i-2]}`);}}
               onFocus={()=>{if(i>=2&&i<=6&&(i!==6||canManage))preload(i===6?'/api/auth/users':`/api/workspace/${['suppliers','templates','evaluations','reports'][i-2]}`);}}
               disabled={i===6&&!canManage}
+              aria-label={v}
+              aria-describedby={sidebarCollapsed ? `nav-tooltip-${i}` : undefined}
               title={i===6&&!canManage?"Administrator access only":undefined}
               className={(i===1?(!workspaceView&&!dashboardView&&!accountView):route===navPaths[i])?"active":""}
               onClick={() => go(navPaths[i])}
             >
               <Icon n={14 + i} />
-              {v}
+              <span className="nav-label">{v}</span>
+              <span className="nav-tooltip" role="tooltip" id={`nav-tooltip-${i}`}>{i===6&&!canManage ? `${v} — Administrator access only` : v}</span>
             </button>
           ))}
         </nav>
@@ -258,6 +284,11 @@ function App() {
       </aside>
       <div className="workspace">
         <header>
+          <button type="button" className="sidebar-toggle" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed} aria-controls="app-sidebar" onClick={toggleSidebar}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /><path d={sidebarCollapsed ? "m13 9 3 3-3 3" : "m16 9-3 3 3 3"} />
+            </svg>
+          </button>
           <div className="global-search">
             <Icon n={10} />
             Supplier decision workspace
@@ -269,22 +300,22 @@ function App() {
           </div>
         <div className="session-actions"><button className="secondary" onClick={changePassword}>Change Password</button><button className="secondary" onClick={()=>void signOut()}>Sign Out</button></div></header>
         <main className={formView ? "form-page" : "list-page"}>
+          <nav className="breadcrumbs" aria-label="Breadcrumb">
+            <ol>
+              <li>{dashboardView ? <span aria-current="page">Dashboard</span> : <button type="button" onClick={() => go("/dashboard")}>Dashboard</button>}</li>
+              {!dashboardView && <>
+                <li aria-hidden="true">/</li>
+                <li>{formView ? <button type="button" className="breadcrumb" onClick={() => go("/")}>Purchasing Projects</button> : <span aria-current="page">{pageTitle}</span>}</li>
+                {formView && <>
+                  {detail && nestedView && <><li aria-hidden="true">/</li><li><button type="button" onClick={() => go(`/projects/${routeProjectId}`)}>{(project?.id === routeProjectId && project.reference) || "Project Details"}</button></li></>}
+                  <li aria-hidden="true">/</li><li><span aria-current="page">{detail && !nestedView && project?.id === routeProjectId ? project.reference : pageTitle}</span></li>
+                </>}
+              </>}
+            </ol>
+          </nav>
           {formView ? (
             <>
-              <button className="breadcrumb" onClick={() => go("/")}>
-                ← Purchasing Projects{" "}
-                <span>
-                  /{" "}
-                  {detail
-                    ? (project?.id === routeProjectId ? project.reference : null) || "Project Details"
-                    : "New Project Initialization"}
-                </span>
-              </button>
-              <h1>
-                {detail
-                  ? reportView ? "Saved Decision Report" : decisionView ? "Final Purchasing Decision" : sensitivityView ? "Sensitivity Analysis" : rankingsView ? "Supplier Rankings" : matrixView ? "Supplier Evaluation Matrix" : eligibilityView ? "Supplier Eligibility Review" : aiView ? "AI Weight Suggestions" : ahpView ? "AHP Weighting" : weightingView ? "Manual Weighting" : criteriaView ? "Evaluation Criteria" : supplierView ? "Add Suppliers" : "Purchasing Project Details"
-                  : "Create Purchasing Project"}
-              </h1>
+              <h1>{pageTitle}</h1>
               <p className="subtitle">
                 {detail
                   ? reportView ? "Review or download the report for a saved decision version." : decisionView ? "Record the human purchasing decision and its reasons." : sensitivityView ? "Compare rankings under different criterion weights." : rankingsView ? "Review calculated supplier scores." : matrixView ? "Enter supplier values for comparison." : eligibilityView ? "Review mandatory supplier requirements." : aiView ? "Request, review and approve advisory criterion weights." : ahpView ? "Compare criteria in pairs and review consistency." : weightingView ? "Assign and approve criterion importance." : criteriaView ? "Configure scoring criteria and mandatory requirements." : supplierView ? "Add the suppliers you want to compare for this project." : "Review your project details or continue to supplier setup."
@@ -310,7 +341,7 @@ function App() {
           ) : (
             <div className="list-heading">
               <div>
-                <h1>{workspaceView?workspaceInfo[route].title:accountView?"User Accounts":dashboardView?"Dashboard":"Purchasing Projects"}</h1>
+                <h1>{pageTitle}</h1>
                 <p className="subtitle">
                   {workspaceView?workspaceInfo[route].subtitle:accountView?"Manage accounts and permissions for the shared workspace.":dashboardView?"Track saved projects, current approvals and work needing review.":"Manage multi-criteria supplier evaluation projects and decision workflows."}
                 </p>

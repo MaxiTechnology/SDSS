@@ -15,7 +15,7 @@ test('dashboard real totals, status filtering, search, pagination and workflow n
  await page.getByRole('button',{name:'Clear filters'}).click();await expect(page.locator('tbody tr')).toHaveCount(6);await page.getByRole('button',{name:'Next',exact:true}).click();await expect(page.getByText('2 / 3',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Clear filters'}).click();await page.getByLabel('Search projects',{exact:true}).fill('Hardware');await expect(page.locator('tbody tr')).toHaveCount(1);await expect(page.locator('tbody tr')).toContainText('Approved');
  await page.getByLabel('Search projects',{exact:true}).fill('no matching record');await expect(page.getByText('No matching projects',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Dashboard',exact:true}).click();await page.screenshot({path:'test-results/dashboard.png',fullPage:true});
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Dashboard',exact:true}).click();await page.screenshot({path:'test-results/dashboard.png',fullPage:true});
  await page.getByRole('button',{name:'Continue Workflow',exact:true}).first().click();await expect(page).toHaveURL(/projects\/p0\/decision/);
 });
 

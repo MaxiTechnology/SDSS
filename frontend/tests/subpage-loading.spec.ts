@@ -12,7 +12,7 @@ test('nested pages load before metadata, share pending metadata and refresh edit
  try{
   await page.goto('/#/projects/p1/criteria');await expect(page.getByLabel('Criterion Name',{exact:true})).toHaveValue('Price');expect(reads).toBe(1);
   await page.getByRole('button',{name:'Continue to Manual Weighting',exact:false}).click();await expect(page.getByLabel('Weight for Price',{exact:true})).toHaveValue('50');expect(reads).toBe(1);
-  release();await expect(page.getByRole('button',{name:'Purchasing Projects / PRJ-ONE',exact:false})).toBeVisible();
+  release();await expect(page.getByRole('navigation',{name:'Breadcrumb'}).getByRole('button',{name:'PRJ-ONE'})).toBeVisible();
   currentName='Current server project name';await page.evaluate(()=>location.hash='/projects/p1');await expect(page.getByLabel('Project Name')).toHaveValue(currentName);expect(reads).toBe(2);
  }finally{release();}
 });
@@ -26,8 +26,8 @@ test('late metadata for another project cannot change the current sub-page',asyn
  try{
   await page.goto('/#/projects/p1/criteria');await expect(page.getByLabel('Criterion Name',{exact:true})).toHaveValue('Price One');
   await page.evaluate(()=>location.hash='/projects/p2/criteria');await expect(page.getByLabel('Criterion Name',{exact:true})).toHaveValue('Price Two');
-  await expect(page.getByRole('button',{name:'Purchasing Projects / PRJ-TWO',exact:false})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Breadcrumb'}).getByRole('button',{name:'PRJ-TWO'})).toBeVisible();
   const response=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/projects/p1');release();await response;await page.evaluate(()=>new Promise(requestAnimationFrame));
-  await expect(page.getByLabel('Criterion Name',{exact:true})).toHaveValue('Price Two');await expect(page.getByRole('button',{name:'Purchasing Projects / PRJ-ONE',exact:false})).toHaveCount(0);
+  await expect(page.getByLabel('Criterion Name',{exact:true})).toHaveValue('Price Two');await expect(page.getByRole('navigation',{name:'Breadcrumb'}).getByRole('button',{name:'PRJ-ONE'})).toHaveCount(0);
  }finally{release();}
 });
