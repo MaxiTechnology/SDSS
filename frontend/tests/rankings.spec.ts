@@ -132,7 +132,7 @@ test('AI recommendation retries failures and retains only current rankings witho
  await expect(page.getByRole('button',{name:'Generate AI Recommendation'})).toHaveCount(0);
  expect(requests).toBe(3);
  await page.route('**/api/auth/logout',route=>route.fulfill({json:{ok:true}}));
- await page.getByRole('button',{name:'Sign Out'}).click();
+ await page.getByRole('button',{name:'Account menu',exact:true}).click();await page.getByRole('menuitem',{name:'Sign Out'}).click();
  await expect(page.getByRole('heading',{name:'Sign in'})).toBeVisible();
  expect(await page.evaluate(()=>Object.keys(sessionStorage).filter(key=>key.startsWith('sdss-recommendations:')))).toEqual([]);
  await page.evaluate(()=>sessionStorage.setItem('sdss-recommendations:old-user','[]'));

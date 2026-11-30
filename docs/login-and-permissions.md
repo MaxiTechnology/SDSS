@@ -13,6 +13,16 @@ All signed-in accounts share the existing procurement workspace. This version ad
 
 Permissions are enforced in the API before project handlers run. Hiding or disabling controls is supplementary. Officers may approve evaluation weights; final purchasing approval belongs to Approvers and Administrators. An Administrator can perform both roles, so this is not an enforced two-person approval scheme.
 
+## Personal profile
+
+The account menu opens My Profile, Change Password and Sign Out. My Profile lets each signed-in user update their own display name and manage their photograph; username, role and status remain read-only. Display-name updates reject stale account versions.
+
+Migration 16 adds a separate bounded PostgreSQL photo table. It leaves existing accounts and procurement records intact and does not change existing passwords. The backend accepts JPEG, PNG and WebP files up to 2 MB, verifies and re-encodes the image to remove metadata, and rejects animated images or images larger than 16 million pixels. Photographs are served only to their authenticated owner with no-store caching. Existing accounts without a photograph display initials.
+
+Before using this feature with an existing database, back up the database, confirm the intended target and obtain the database owner's approval. Apply migrations with the existing backend `database.py` command, then restart the backend. Do not apply a migration to a demonstration or production database as part of isolated testing.
+
+If My Profile reports "Not Found", check that the frontend proxies `/api/profile` to the intended backend and that the running backend has been restarted with the profile router. Verify the endpoint while signed in; an unauthenticated 401 alone does not confirm that the route exists. If profile loading instead reports a storage error, check the configured database and whether migration 16 and `auth_profile_photos` are present. Confirm the database target and obtain approval before applying any missing migration.
+
 ## First administrator
 
 1. Install the locked backend dependencies and apply database migrations using the normal setup procedure. Migration 14 is additive; it adds accounts, sessions, attempt limits and nullable identity references.

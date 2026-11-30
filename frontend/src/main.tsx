@@ -1,7 +1,8 @@
 import {SupplierDirectory,CriteriaLibrary,EvaluationOverview,ReportLibrary} from './workspace';
 import {PageReads,usePagePreload} from './page-reads';
-import {AuthBoundary,useAuth,roleName} from './auth';
+import {AuthBoundary,useAuth,type User} from './auth';
 import {Accounts} from './accounts';
+import {AccountMenu,ProfilePage} from './profile';
 import { Dashboard, WORKFLOW_STATUSES } from './dashboard';
 import { AIWeighting } from './ai';
 import { AhpWeighting } from './ahp';
@@ -64,11 +65,16 @@ function readSidebarPreference() {
 }
 function App() {
   const preload=usePagePreload();
-  const {user,signOut,changePassword}=useAuth();
+  const {user,setPhotoVersion}=useAuth();
   const canPrepare=user.role!=="approver",canManage=user.role==="administrator";
   const [route, setRoute] = useState(location.hash.slice(1));
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarPreference);
+  const [accountMenu, setAccountMenu] = useState<"header"|"sidebar"|null>(null);
+  const [profileError, setProfileError] = useState("");
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileAttempt, setProfileAttempt] = useState(0);
   const accountView=route==="/accounts";
+  const profileView=route==="/profile"||route==="/profile/photo"||route==="/profile/security";
   const workspaceInfo:Record<string,{title:string;subtitle:string}>= {
     '/suppliers':{title:'Suppliers',subtitle:'Find and manage supplier entries across purchasing projects.'},
     '/criteria':{title:'Criteria & Weighting',subtitle:'Review project setups and reuse criteria templates with fresh approval.'},
@@ -116,7 +122,7 @@ function App() {
     ? detail
       ? reportView ? "Saved Decision Report" : decisionView ? "Final Purchasing Decision" : sensitivityView ? "Sensitivity Analysis" : rankingsView ? "Supplier Rankings" : matrixView ? "Supplier Evaluation Matrix" : eligibilityView ? "Supplier Eligibility Review" : aiView ? "AI Weight Suggestions" : ahpView ? "AHP Weighting" : weightingView ? "Manual Weighting" : criteriaView ? "Evaluation Criteria" : supplierView ? "Add Suppliers" : "Purchasing Project Details"
       : "Create Purchasing Project"
-    : workspaceView ? workspaceInfo[route].title : accountView ? "User Accounts" : dashboardView ? "Dashboard" : "Purchasing Projects";
+    : profileView ? "My Profile" : workspaceView ? workspaceInfo[route].title : accountView ? "User Accounts" : dashboardView ? "Dashboard" : "Purchasing Projects";
   function go(path: string) {
     location.hash = path;
   }
@@ -134,16 +140,25 @@ function App() {
     window.addEventListener("hashchange", f);
     return () => window.removeEventListener("hashchange", f);
   }, []);
+  useEffect(() => {
+    let active=true;
+    setProfileError("");
+    setProfileLoading(true);
+    void api<User>('/api/profile').then(value=>{if(active)setPhotoVersion(user.id,value.photo_version??null);}).catch(error=>{
+      if(active)setProfileError(error instanceof Error?error.message:'Could not load your profile.');
+    }).finally(()=>{if(active)setProfileLoading(false);});
+    return ()=>{active=false;};
+  }, [user.id,profileAttempt]);
   async function load() {
     const version = ++loadVersion.current;
-    const keepList = !detail && !accountView && !workspaceView && hasList;
+    const keepList = !detail && !accountView && !workspaceView && !profileView && hasList;
     const keepProject = nestedView && project?.id === routeProjectId;
-    setLoading(!keepList && !nestedView && !workspaceView);
+    setLoading(!keepList && !nestedView && !workspaceView && !profileView);
     setRefreshing(keepList);
     setError("");
     if (!keepProject) setProject(null);
     try {
-      if (accountView || workspaceView) { setNotice(""); return; }
+      if (accountView || workspaceView || profileView) { setNotice(""); return; }
       if (keepProject) return;
       if (detail) {
         let pending = projectRequests.current.get(routeProjectId);
@@ -258,7 +273,7 @@ function App() {
             "User Accounts",
           ].map((v, i) => (
             <button
-              aria-current={(i===1?(!workspaceView&&!dashboardView&&!accountView):route===navPaths[i])?"page":undefined}
+              aria-current={(i===1?(!workspaceView&&!dashboardView&&!accountView&&!profileView):route===navPaths[i])?"page":undefined}
               key={v}
               onPointerEnter={()=>{if(i>=2&&i<=6&&(i!==6||canManage))preload(i===6?'/api/auth/users':`/api/workspace/${['suppliers','templates','evaluations','reports'][i-2]}`);}}
               onFocus={()=>{if(i>=2&&i<=6&&(i!==6||canManage))preload(i===6?'/api/auth/users':`/api/workspace/${['suppliers','templates','evaluations','reports'][i-2]}`);}}
@@ -266,7 +281,7 @@ function App() {
               aria-label={v}
               aria-describedby={sidebarCollapsed ? `nav-tooltip-${i}` : undefined}
               title={i===6&&!canManage?"Administrator access only":undefined}
-              className={(i===1?(!workspaceView&&!dashboardView&&!accountView):route===navPaths[i])?"active":""}
+              className={(i===1?(!workspaceView&&!dashboardView&&!accountView&&!profileView):route===navPaths[i])?"active":""}
               onClick={() => go(navPaths[i])}
             >
               <Icon n={14 + i} />
@@ -275,12 +290,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <div className="account">
-          <b>{user.display_name.slice(0,2).toUpperCase()}</b>
-          <div>
-            {user.display_name}<small>{roleName(user.role)}</small>
-          </div>
-        </div>
+        <AccountMenu location="sidebar" open={accountMenu} setOpen={setAccountMenu} go={go} collapsed={sidebarCollapsed}/>
       </aside>
       <div className="workspace">
         <header>
@@ -294,11 +304,8 @@ function App() {
             Supplier decision workspace
           </div>
           <span className="demo">SHARED WORKSPACE</span>
-          <b className="avatar">{user.display_name.slice(0,2).toUpperCase()}</b>
-          <div className="user">
-            {user.display_name}<small>{roleName(user.role)}</small>
-          </div>
-        <div className="session-actions"><button className="secondary" onClick={changePassword}>Change Password</button><button className="secondary" onClick={()=>void signOut()}>Sign Out</button></div></header>
+          <AccountMenu location="header" open={accountMenu} setOpen={setAccountMenu} go={go} collapsed={false}/>
+        </header>
         <main className={formView ? "form-page" : "list-page"}>
           <nav className="breadcrumbs" aria-label="Breadcrumb">
             <ol>
@@ -343,10 +350,10 @@ function App() {
               <div>
                 <h1>{pageTitle}</h1>
                 <p className="subtitle">
-                  {workspaceView?workspaceInfo[route].subtitle:accountView?"Manage accounts and permissions for the shared workspace.":dashboardView?"Track saved projects, current approvals and work needing review.":"Manage multi-criteria supplier evaluation projects and decision workflows."}
+                  {profileView?"Manage your personal account information.":workspaceView?workspaceInfo[route].subtitle:accountView?"Manage accounts and permissions for the shared workspace.":dashboardView?"Track saved projects, current approvals and work needing review.":"Manage multi-criteria supplier evaluation projects and decision workflows."}
                 </p>
               </div>
-              {!accountView&&!workspaceView&&<button className="primary" disabled={!canPrepare} onClick={() => go("/new")}>
+              {!profileView&&!accountView&&!workspaceView&&<button className="primary" disabled={!canPrepare} onClick={() => go("/new")}>
                 <Icon n={0} list />
                 Create Project
               </button>}
@@ -365,7 +372,8 @@ function App() {
               {!fresh && !editing && <button onClick={() => void load()}>Try again</button>}
             </div>
           )}
-          {workspaceView ? (route==='/suppliers'?<SupplierDirectory/>:route==='/criteria'?<CriteriaLibrary/>:route==='/evaluations'?<EvaluationOverview/>:<ReportLibrary/>) : accountView ? <Accounts/> : (loading && !nestedView) || (!formView && !hasList && !error) ? (
+          {profileError&&<div role="alert" className="error">Profile information could not be loaded: {profileError}<button onClick={()=>setProfileAttempt(value=>value+1)}>Try again</button></div>}
+          {profileView ? profileLoading?<p role="status">Loading profile…</p>:profileError?null:<ProfilePage target={route.split('/')[2]||''}/> : workspaceView ? (route==='/suppliers'?<SupplierDirectory/>:route==='/criteria'?<CriteriaLibrary/>:route==='/evaluations'?<EvaluationOverview/>:<ReportLibrary/>) : accountView ? <Accounts/> : (loading && !nestedView) || (!formView && !hasList && !error) ? (
             <p role="status">Loading projects…</p>
           ) : error && !formView ? (<p role="status">Saved project data could not be refreshed. Use Try again above.</p>) : dashboardView ? (
             <Dashboard onRefresh={()=>void load()} projects={items} onFilter={status=>{setStatusFilter(status);setSearch("");setPage(1);go("/");}} onOpen={p=>{setNotice("");go(p.resume_path||`/projects/${p.id}`);}} onReport={p=>go(`/projects/${p.id}/reports/${p.decision_id}`)} />

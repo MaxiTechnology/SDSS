@@ -6,7 +6,7 @@ test('sign-out discards remembered rows before the next account signs in',async(
  await page.route('**/api/auth/logout',r=>r.fulfill({status:204}));
  await page.route('**/api/auth/login',r=>r.fulfill({json:{user:{id:'next-user',username:'next-user',display_name:'Next user',role:'approver',active:true,must_change:false,updated_at:'2026-11-19T00:00:00Z'},csrf_token:'b'.repeat(64),setup_required:false}}));
  await page.goto('/#/suppliers');await expect(page.getByRole('cell',{name:'Previous session supplier',exact:false})).toBeVisible();
- await page.getByRole('button',{name:'Sign Out',exact:true}).click();await page.getByLabel('Username',{exact:true}).fill('next-user');await page.getByLabel('Password',{exact:true}).fill('Synthetic private password');await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.getByRole('button',{name:'Account menu',exact:true}).click();await page.getByRole('menuitem',{name:'Sign Out',exact:true}).click();await page.getByLabel('Username',{exact:true}).fill('next-user');await page.getByLabel('Password',{exact:true}).fill('Synthetic private password');await page.getByRole('button',{name:'Sign in',exact:true}).click();
  await expect(page.getByText('Loading workspace data…')).toBeVisible();await expect(page.getByRole('cell',{name:'Previous session supplier',exact:false})).toHaveCount(0);
  release();await expect(page.getByText('No supplier entries match these filters.')).toBeVisible();
 });

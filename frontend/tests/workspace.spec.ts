@@ -24,7 +24,7 @@ for(const viewport of [{width:1440,height:850},{width:320,height:850},{width:320
  await page.setViewportSize(viewport);
  const longName=`Synthetic template ${'LongName'.repeat(10)}`,edited={...template,id:'t2',name:longName,notes:'Synthetic notes '.repeat(30)},attempts:{name:string;notes:string;active:boolean;expected_version:number}[]=[];
  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
- await page.route('**/api/**',route=>route.request().url().endsWith('/api/auth/session')?route.fallback():route.abort());
+ await page.route('**/api/**',route=>/\/api\/(auth\/session|profile)$/.test(route.request().url())?route.fallback():route.abort());
  await page.route('**/api/projects',route=>route.fulfill({json:[]}));
  await page.route('**/api/workspace/templates**',async route=>{
   const request=route.request(),path=new URL(request.url()).pathname;
@@ -92,7 +92,7 @@ for(const viewport of [{width:1440,height:850},{width:320,height:850},{width:320
  const longTemplate={...template,id:'t2',name:`Synthetic template ${'LongName'.repeat(12)}`};
  let releasePreview:()=>void=()=>{},writes=0,previewStarted=false;
  const previewGate=new Promise<void>(resolve=>{releasePreview=resolve;});
- await page.route('**/api/**',route=>{if(route.request().url().endsWith('/api/auth/session'))return route.fallback();if(route.request().method()!=='GET')writes++;return route.abort();});
+ await page.route('**/api/**',route=>{if(/\/api\/(auth\/session|profile)$/.test(route.request().url()))return route.fallback();if(route.request().method()!=='GET')writes++;return route.abort();});
  await page.route('**/api/workspace/templates**',async route=>{
   if(route.request().method()!=='GET'){writes++;return route.abort();}
   if(new URL(route.request().url()).pathname.endsWith('/preview')){previewStarted=true;await previewGate;return route.fulfill({json:{project_id:'p2',project_name:`Target ${'LongName'.repeat(12)}`,project_updated_at:stamp,criteria_revision:0,weight_revision:0,template:longTemplate}});}
@@ -135,7 +135,7 @@ for(const viewport of [{width:1440,height:850},{width:320,height:850},{width:320
 for(const width of [1440,320])test(`template configuration scrolling in list and preview at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:850});
  let longUnit=false,writes=0;
- await page.route('**/api/**',route=>{if(route.request().url().endsWith('/api/auth/session'))return route.fallback();if(route.request().method()!=='GET')writes++;return route.abort();});
+ await page.route('**/api/**',route=>{if(/\/api\/(auth\/session|profile)$/.test(route.request().url()))return route.fallback();if(route.request().method()!=='GET')writes++;return route.abort();});
  await page.route('**/api/workspace/templates**',route=>{
   if(route.request().method()!=='GET'){writes++;return route.abort();}
   const current={...template,configuration:{...configuration,criteria:configuration.criteria.map(c=>c.id==='price'?{...c,unit:longUnit?'W'.repeat(200):c.unit}:c)}};
@@ -435,7 +435,7 @@ for(const viewport of [{width:1440,height:850},{width:320,height:850},{width:320
  await page.setViewportSize(viewport);
  const attempts:{id:string;name:string;location:string;description:string}[]=[];
  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
- await page.route('**/api/**',route=>route.request().url().endsWith('/api/auth/session')?route.fallback():route.abort());
+ await page.route('**/api/**',route=>/\/api\/(auth\/session|profile)$/.test(route.request().url())?route.fallback():route.abort());
  await page.route('**/api/projects',route=>route.fulfill({json:[]}));
  await page.route('**/api/workspace/suppliers',route=>route.fulfill({json:{projects,suppliers:[]}}));
  await page.route('**/api/projects/p2/suppliers',async route=>{

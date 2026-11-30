@@ -1,8 +1,8 @@
 import {createContext,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {api,ApiError,setCsrfToken} from './api';
-export type User={id:string;username:string;display_name:string;role:'administrator'|'officer'|'approver';active:boolean;must_change:boolean;updated_at:string};
+export type User={id:string;username:string;display_name:string;role:'administrator'|'officer'|'approver';active:boolean;must_change:boolean;updated_at:string;photo_version?:string|null};
 type Session={user:User|null;csrf_token:string|null;setup_required:boolean};
-type Access={user:User;refresh:()=>Promise<void>;signOut:()=>Promise<void>;changePassword:()=>void};
+type Access={user:User;refresh:()=>Promise<void>;signOut:()=>Promise<void>;changePassword:()=>void;updateUser:(user:User)=>void;setPhotoVersion:(userId:string,version:string|null)=>void};
 const Context=createContext<Access|null>(null);
 export function useAuth(){const value=useContext(Context);if(!value)throw Error('Sign-in context unavailable');return value;}
 export const roleName=(role:User['role'])=>({administrator:'Administrator',officer:'Procurement Officer',approver:'Approver'}[role]);
@@ -23,7 +23,7 @@ export function AuthBoundary({children}:{children:ReactNode}){
  async function signIn(e:React.SubmitEvent<HTMLFormElement>){e.preventDefault();if(signInInProgress.current)return;if(!username.trim()){setError('Enter your username.');return;}if(!password){setError('Enter your password.');return;}signInInProgress.current=true;sequence.current++;setBusy(true);setError('');try{const data=await api<Session>('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});setPassword('');setShowPassword(false);apply(data);}catch(e){setError((e as Error).message);if(e instanceof ApiError&&e.status===401){setPassword('');setShowPassword(false);}}finally{signInInProgress.current=false;setBusy(false);}}
  async function signOut(){setError('');try{await api('/api/auth/logout',{method:'POST'});sequence.current++;setCsrfToken(null);setSession({user:null,csrf_token:null,setup_required:false});setChanging(false);}catch(e){setError((e as Error).message);}}
  if(loading)return <main className="auth-page"><p role="status">Checking sign-in…</p></main>;
- if(session?.user){const access={user:session.user,refresh,signOut,changePassword:()=>setChanging(true)};return <Context.Provider value={access}>{error&&<p role="alert" className="error">{error}</p>}{session.user.must_change||changing?<PasswordForm required={session.user.must_change} onSuccess={apply} onCancel={()=>session.user?.must_change?void signOut():setChanging(false)}/>:children}</Context.Provider>;}
+ if(session?.user){const access={user:session.user,refresh,signOut,changePassword:()=>setChanging(true),updateUser:(user:User)=>setSession(current=>current?.user?.id===user.id?{...current,user}:current),setPhotoVersion:(userId:string,version:string|null)=>setSession(current=>current?.user?.id===userId?{...current,user:{...current.user,photo_version:version}}:current)};return <Context.Provider value={access}>{error&&<p role="alert" className="error">{error}</p>}{session.user.must_change||changing?<PasswordForm required={session.user.must_change} onSuccess={apply} onCancel={()=>session.user?.must_change?void signOut():setChanging(false)}/>:children}</Context.Provider>;}
  const usernameError=error==='Enter your username.',passwordError=error==='Enter your password.';
  return <main className="auth-page sign-in-page">
   <section className="sign-in-panel" aria-label="Sign in">
