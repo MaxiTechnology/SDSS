@@ -1695,3 +1695,36 @@ dialog { color:var(--color-text); border:1px solid var(--color-border); border-r
   .profile-fields { grid-template-columns: 1fr; }
   .profile-photo-content { align-items: flex-start; flex-wrap: wrap; gap: 16px; }
 }
+
+/* Global search and shared workspace */
+.workspace > header { position: relative; }
+.top-search { position: relative; flex: 1 1 220px; max-width: 448px; min-width: 0; }
+.workspace > header .global-search { display: flex; width: 100%; max-width: none; padding: 4px 10px; }
+.global-search:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.global-search input { min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; padding: 8px 0; }
+.search-symbol { font-size: 24px; line-height: 1; }
+.search-clear, .mobile-search-close { padding: 4px 8px; color: var(--color-muted); background: transparent; font-size: 20px; }
+.mobile-search-trigger, .mobile-search-close { display: none; }
+.search-results { position: absolute; z-index: 101; top: calc(100% + 8px); left: 0; width: 100%; min-width: min(300px, calc(100vw - 16px)); max-height: min(60vh, 500px); overflow-y: auto; padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: white; box-shadow: 0 8px 24px rgb(20 43 69 / 18%); }
+.search-results p { padding: 10px; margin: 0; }
+.search-results h2 { margin: 8px 10px; color: var(--color-muted); font-size: 12px; }
+.search-results section > button { display: flex; width: 100%; justify-content: flex-start; align-items: center; gap: 10px; padding: 10px; color: var(--color-text); background: transparent; text-align: left; }
+.search-results section > button:hover, .search-results section > button.highlighted { background: var(--color-page); }
+.search-results button strong, .search-results button small { display: block; overflow-wrap: anywhere; }
+.search-results button small { margin-top: 3px; color: var(--color-muted); }
+.workspace-control { position: relative; margin-left: auto; flex: none; }
+.workspace-trigger { color: var(--color-text); background: var(--color-page); white-space: nowrap; }
+.workspace-menu { position: fixed; }
+.workspace-logo { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 8px; background: var(--color-navy); color: white; }
+@media(max-width:1023px) {
+  .account-control-header .account-control-name { display: none; }
+}
+@media(max-width:767px) {
+  .top-search { flex: none; }
+  .mobile-search-trigger { display: inline-flex; padding: 6px 12px; background: var(--color-page); color: var(--color-navy); font-size: 24px; }
+  .workspace > header .top-search .global-search { display: none; }
+  .workspace > header .top-search.mobile-search-open .global-search { display: flex; position: fixed; z-index: 102; top: 8px; left: 8px; width: calc(100vw - 16px); background: var(--color-page); }
+  .mobile-search-open .mobile-search-close { display: inline-flex; }
+  .search-results { position: fixed; top: 64px; left: 8px; width: calc(100vw - 16px); max-height: calc(100vh - 72px); }
+  .workspace-trigger { font-size: 12px; padding: 8px; }
+}

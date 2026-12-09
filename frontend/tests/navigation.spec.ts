@@ -22,7 +22,8 @@ test('desktop sidebar toggles, shows keyboard tooltips, persists and keeps navig
   const nav=page.getByRole('navigation',{name:'Main navigation'});
   const toggle=page.getByRole('button',{name:'Collapse sidebar'});
   await expect(toggle).toHaveAttribute('aria-expanded','true');
-  expect(await toggle.evaluate(el=>el.nextElementSibling?.className)).toBe('global-search');
+  await expect(page.getByRole('combobox',{name:'Search SSDSS'})).toBeVisible();
+  expect(await toggle.evaluate(el=>el.nextElementSibling?.className)).toBe('top-search');
   const expanded=await page.locator('.workspace').boundingBox();
   await toggle.click();
   await expect(page.getByRole('button',{name:'Expand sidebar'})).toHaveAttribute('aria-expanded','false');

@@ -3,6 +3,8 @@ import {PageReads,usePagePreload} from './page-reads';
 import {AuthBoundary,useAuth,type User} from './auth';
 import {Accounts} from './accounts';
 import {AccountMenu,ProfilePage} from './profile';
+import {TopNavigation} from './top-navigation';
+import {confirmHeaderNavigation} from './unsaved-changes';
 import { Dashboard, WORKFLOW_STATUSES } from './dashboard';
 import { AIWeighting } from './ai';
 import { AhpWeighting } from './ahp';
@@ -70,6 +72,8 @@ function App() {
   const [route, setRoute] = useState(location.hash.slice(1));
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarPreference);
   const [accountMenu, setAccountMenu] = useState<"header"|"sidebar"|null>(null);
+  const [headerPanel, setHeaderPanel] = useState<"search"|"workspace"|null>(null);
+  const [searchNavigation, setSearchNavigation] = useState<{path:string;category:string}|null>(null);
   const [profileError, setProfileError] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileAttempt, setProfileAttempt] = useState(0);
@@ -124,7 +128,25 @@ function App() {
       : "Create Purchasing Project"
     : profileView ? "My Profile" : workspaceView ? workspaceInfo[route].title : accountView ? "User Accounts" : dashboardView ? "Dashboard" : "Purchasing Projects";
   function go(path: string) {
+    setSearchNavigation(null);
     location.hash = path;
+  }
+  function goFromHeader(path: string,category?:string) {
+    if (!confirmHeaderNavigation()) return false;
+    go(path);
+    if (category) setSearchNavigation({path,category});
+    return true;
+  }
+  function navigationActive(index:number) {
+    if (searchNavigation?.path===route) {
+      const categories:Record<string,number>={projects:1,suppliers:2,evaluations:4,reports:5};
+      return index===(categories[searchNavigation.category]??-1);
+    }
+    return index===1?(!workspaceView&&!dashboardView&&!accountView&&!profileView):route===navPaths[index];
+  }
+  function openAccount(value:"header"|"sidebar"|null) {
+    if (value) setHeaderPanel(null);
+    setAccountMenu(value);
   }
   function toggleSidebar() {
     const next = !sidebarCollapsed;
@@ -273,7 +295,7 @@ function App() {
             "User Accounts",
           ].map((v, i) => (
             <button
-              aria-current={(i===1?(!workspaceView&&!dashboardView&&!accountView&&!profileView):route===navPaths[i])?"page":undefined}
+              aria-current={navigationActive(i)?"page":undefined}
               key={v}
               onPointerEnter={()=>{if(i>=2&&i<=6&&(i!==6||canManage))preload(i===6?'/api/auth/users':`/api/workspace/${['suppliers','templates','evaluations','reports'][i-2]}`);}}
               onFocus={()=>{if(i>=2&&i<=6&&(i!==6||canManage))preload(i===6?'/api/auth/users':`/api/workspace/${['suppliers','templates','evaluations','reports'][i-2]}`);}}
@@ -281,7 +303,7 @@ function App() {
               aria-label={v}
               aria-describedby={sidebarCollapsed ? `nav-tooltip-${i}` : undefined}
               title={i===6&&!canManage?"Administrator access only":undefined}
-              className={(i===1?(!workspaceView&&!dashboardView&&!accountView&&!profileView):route===navPaths[i])?"active":""}
+              className={navigationActive(i)?"active":""}
               onClick={() => go(navPaths[i])}
             >
               <Icon n={14 + i} />
@@ -290,7 +312,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <AccountMenu location="sidebar" open={accountMenu} setOpen={setAccountMenu} go={go} collapsed={sidebarCollapsed}/>
+        <AccountMenu location="sidebar" open={accountMenu} setOpen={openAccount} go={go} collapsed={sidebarCollapsed}/>
       </aside>
       <div className="workspace">
         <header>
@@ -299,12 +321,8 @@ function App() {
               <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /><path d={sidebarCollapsed ? "m13 9 3 3-3 3" : "m16 9-3 3 3 3"} />
             </svg>
           </button>
-          <div className="global-search">
-            <Icon n={10} />
-            Supplier decision workspace
-          </div>
-          <span className="demo">SHARED WORKSPACE</span>
-          <AccountMenu location="header" open={accountMenu} setOpen={setAccountMenu} go={go} collapsed={false}/>
+          <TopNavigation panel={headerPanel} setPanel={setHeaderPanel} closeAccounts={()=>setAccountMenu(null)} go={goFromHeader}/>
+          <AccountMenu location="header" open={accountMenu} setOpen={openAccount} go={go} collapsed={false}/>
         </header>
         <main className={formView ? "form-page" : "list-page"}>
           <nav className="breadcrumbs" aria-label="Breadcrumb">

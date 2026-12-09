@@ -11,6 +11,7 @@ import psycopg
 import auth
 import project_read
 import user_profile
+import global_search
 
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -26,6 +27,7 @@ async def lifespan(application):
 app = FastAPI(title="SSDSS API",dependencies=[Depends(auth.authorize)],lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(user_profile.router)
+app.include_router(global_search.router)
 
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler

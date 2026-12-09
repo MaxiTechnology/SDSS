@@ -23,6 +23,10 @@ Before using this feature with an existing database, back up the database, confi
 
 If My Profile reports "Not Found", check that the frontend proxies `/api/profile` to the intended backend and that the running backend has been restarted with the profile router. Verify the endpoint while signed in; an unauthenticated 401 alone does not confirm that the route exists. If profile loading instead reports a storage error, check the configured database and whether migration 16 and `auth_profile_photos` are present. Confirm the database target and obtain approval before applying any missing migration.
 
+## Global search and workspace
+
+The header search finds shared purchasing projects, supplier entries, the latest saved evaluation per project, and saved decision reports. Enter at least two characters and select a result to open its existing project page. Results follow the same shared-workspace read permissions as those pages. The Shared Workspace menu shows the signed-in user and provides shortcuts; account management is available only to administrators.
+
 ## First administrator
 
 1. Install the locked backend dependencies and apply database migrations using the normal setup procedure. Migration 14 is additive; it adds accounts, sessions, attempt limits and nullable identity references.

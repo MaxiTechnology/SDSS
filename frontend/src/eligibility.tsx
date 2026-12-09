@@ -2,6 +2,7 @@ import { EvidenceFiles } from './evidence';
 import {useEffect, useRef, useState} from 'react';
 import type {KeyboardEvent} from 'react';
 import {api} from './api';
+import {useUnsavedChanges} from './unsaved-changes';
 
 type Determination={status:'pending'|'passed'|'failed';notes:string};
 type Supplier={evidence_revision?:number;id:string;name:string;updated_at:string;checks:Record<string,Determination>;total_price:string|null;price_status:string|null;eligibility:string;revision:number;needs_review:boolean;reviewer:string|null;reviewed_at:string|null};
@@ -18,7 +19,7 @@ export function Eligibility({projectId,readOnly=false}:{projectId:string;readOnl
  async function load(){setBusy(true);setError('');try{setSaved(await api<Saved>(base));}catch(e){setError(e instanceof Error?e.message:'Could not load eligibility.');}finally{setBusy(false);}}
  useEffect(()=>{void load();},[projectId]);
  useEffect(()=>{if(active&&!dialog.current?.open){dialog.current?.showModal();dialog.current?.querySelector<HTMLButtonElement>('.dialog-heading button')?.focus();}},[active]);
- useEffect(()=>{const handler=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler);},[dirty]);
+ useUnsavedChanges(dirty);
  function dismiss(){dialog.current?.close();setActive(null);opener.current?.focus();}
  function close(){if(busy||filesBusy)return;if(dirty&&!confirm('Discard unsaved review changes?'))return;dismiss();setError('');}
  function containFocus(e:KeyboardEvent<HTMLDialogElement>){
