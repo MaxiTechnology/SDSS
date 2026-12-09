@@ -321,6 +321,17 @@ def migrate(connection):
                 INSERT INTO sdss_migrations(version) VALUES (15)
             """)
 
+        if not connection.execute("SELECT 1 FROM sdss_migrations WHERE version = 16").fetchone():
+            connection.execute("""
+                CREATE TABLE auth_profile_photos (
+                    user_id uuid PRIMARY KEY REFERENCES auth_users(id),
+                    image bytea NOT NULL CHECK (octet_length(image) BETWEEN 1 AND 2097152),
+                    content_type text NOT NULL CHECK (content_type IN ('image/jpeg','image/png','image/webp')),
+                    version uuid NOT NULL
+                );
+                INSERT INTO sdss_migrations(version) VALUES (16)
+            """)
+
 if __name__ == "__main__":
     try:
         with connect() as connection:

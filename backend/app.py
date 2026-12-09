@@ -10,6 +10,8 @@ import database
 import psycopg
 import auth
 import project_read
+import user_profile
+import global_search
 
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -24,6 +26,8 @@ async def lifespan(application):
 
 app = FastAPI(title="SSDSS API",dependencies=[Depends(auth.authorize)],lifespan=lifespan)
 app.include_router(auth.router)
+app.include_router(user_profile.router)
+app.include_router(global_search.router)
 
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -31,6 +35,8 @@ from fastapi.exception_handlers import request_validation_exception_handler
 async def safe_validation(request,error):
     if request.url.path.startswith('/api/auth/'):
         return JSONResponse(status_code=422,content={'detail':'Check the account fields. Passwords must be 15–128 characters when creating or changing them.'})
+    if request.url.path.startswith('/api/profile'):
+        return JSONResponse(status_code=422,content={'detail':'Check the profile fields and try again.'})
     return await request_validation_exception_handler(request,error)
 
 @app.middleware('http')

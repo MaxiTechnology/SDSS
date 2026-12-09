@@ -61,7 +61,7 @@ def public_user(row):
 
 
 def origins():
-    raw=os.getenv('SDSS_ALLOWED_ORIGINS','http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8000,http://localhost:8000')
+    raw=os.getenv('SDSS_ALLOWED_ORIGINS','http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5175,http://localhost:5175,http://127.0.0.1:8000,http://localhost:8000')
     from urllib.parse import urlsplit
     values=set(raw.split(','))
     for value in values:
@@ -119,6 +119,7 @@ def permitted(role,method,path):
     if path.startswith('/api/auth/users'):return role=='administrator'
     if method in ('GET','HEAD','OPTIONS'):return role in ROLES
     if path in ('/api/auth/logout','/api/auth/change-password'):return role in ROLES
+    if path in ('/api/profile','/api/profile/photo') and method in ('PUT','DELETE'):return role in ROLES
     if re.fullmatch(r'/api/projects/[0-9a-fA-F-]+/decisions',path) and method=='POST':return role in ('administrator','approver')
     if re.fullmatch(r'/api/projects/[0-9a-fA-F-]+/rankings/recommendation',path) and method=='POST':return role in ROLES
     return role in ('administrator','officer') and (path.startswith('/api/projects') or path.startswith('/api/workspace/templates'))

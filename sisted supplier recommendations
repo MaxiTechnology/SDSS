@@ -1,0 +1,12 @@
+ README.md                       |   8 [32m+[m
+ backend/app.py                  | 120 [32m+++++++++++++[m
+ backend/auth.py                 |   1 [32m+[m
+ backend/recommendation.py       | 202 [32m+++++++++++++++++++++[m
+ backend/test_auth.py            |   1 [32m+[m
+ backend/test_recommendation.py  | 386 [32m++++++++++++++++++++++++++++++++++++++++[m
+ frontend/src/api.ts             |  14 [32m+[m[31m-[m
+ frontend/src/page-reads.tsx     |  30 [32m+++[m[31m-[m
+ frontend/src/rankings.tsx       |  77 [32m+++++++[m[31m-[m
+ frontend/src/style.css          |  10 [32m++[m
+ frontend/tests/rankings.spec.ts | 113 [32m++++++++++++[m
+ 11 files changed, 954 insertions(+), 8 deletions(-)

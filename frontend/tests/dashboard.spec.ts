@@ -15,7 +15,7 @@ test('dashboard real totals, status filtering, search, pagination and workflow n
  await page.getByRole('button',{name:'Clear filters'}).click();await expect(page.locator('tbody tr')).toHaveCount(6);await page.getByRole('button',{name:'Next',exact:true}).click();await expect(page.getByText('2 / 3',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Clear filters'}).click();await page.getByLabel('Search projects',{exact:true}).fill('Hardware');await expect(page.locator('tbody tr')).toHaveCount(1);await expect(page.locator('tbody tr')).toContainText('Approved');
  await page.getByLabel('Search projects',{exact:true}).fill('no matching record');await expect(page.getByText('No matching projects',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Dashboard',exact:true}).click();await page.screenshot({path:'test-results/dashboard.png',fullPage:true});
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Dashboard',exact:true}).click();await page.screenshot({path:'test-results/dashboard.png',fullPage:true});
  await page.getByRole('button',{name:'Continue Workflow',exact:true}).first().click();await expect(page).toHaveURL(/projects\/p0\/decision/);
 });
 
@@ -74,7 +74,7 @@ for(const width of [1440,320])test(`recent activity table remains readable and a
  }
  const before=await project.boundingBox();expect(before).not.toBeNull();
  expect(await project.evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(255, 255, 255)',z:2});
- expect(await table.getByRole('columnheader',{name:'Project',exact:true}).evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(239, 244, 255)',z:3});
+ expect(await table.getByRole('columnheader',{name:'Project',exact:true}).evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(244, 246, 249)',z:3});
  await table.screenshot({path:`test-results/dashboard-activity-left-${width}.png`});
  await table.focus();expect(await table.evaluate(el=>getComputedStyle(el).outlineStyle)).not.toBe('none');
  if(await table.evaluate(el=>el.scrollWidth>el.clientWidth)){

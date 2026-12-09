@@ -74,7 +74,7 @@ for(const width of [1440,320])test(`matrix supplier column and controls remain u
   expect(await region.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
   const after=await pinned.boundingBox();expect(after).not.toBeNull();expect(Math.abs(after!.x-before!.x)).toBeLessThanOrEqual(1);
   expect(await pinned.evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,wrap:getComputedStyle(el).whiteSpace,wrapped:el.scrollHeight>50,contained:el.scrollWidth<=el.clientWidth}))).toEqual({position:'sticky',background:'rgb(255, 255, 255)',wrap:'normal',wrapped:true,contained:true});
-  expect(await header.evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(239, 244, 255)',z:3});
+  expect(await header.evaluate(el=>({position:getComputedStyle(el).position,background:getComputedStyle(el).backgroundColor,z:Number(getComputedStyle(el).zIndex)}))).toEqual({position:'sticky',background:'rgb(244, 246, 249)',z:3});
   await page.keyboard.press('Shift+Tab');const previous=region.getByLabel(`${name}: ${criteria[4].name}`,{exact:true});await expect(previous).toBeFocused();
   expect(await previous.evaluate(el=>{const r=el.closest('.matrix-table')!.getBoundingClientRect(),p=el.closest('tr')!.querySelector('td')!.getBoundingClientRect(),i=el.getBoundingClientRect();return i.left>=p.right-1&&i.right<=r.right+1;})).toBe(true);
   const save=page.getByRole('button',{name:'Save Matrix Draft'}),calculate=page.getByRole('button',{name:'Calculate Rankings'}),reset=page.getByRole('button',{name:'Reset to Saved'});
