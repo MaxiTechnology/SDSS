@@ -8,11 +8,11 @@ from app import app, matrix_errors, matrix_recovery, matrix_json
 
 def test_matrix_ranges_missing_and_price_review():
     rows=[{'id':'a','total_price':'100'}]
-    criteria=[{'id':'price','minimum':'0','maximum':None},{'id':'quality','minimum':'0','maximum':'100'}]
-    assert matrix_errors({'a':{'price':'100','quality':'100'}},rows,criteria,'100')=={}
-    assert matrix_errors({'a':{'price':'99','quality':'101'}},rows,criteria,'100')['a']['price']
-    assert matrix_errors({},rows,criteria,None)['a']['quality']=='Enter a value.'
-    assert matrix_errors({'a':{'price':'NaN','quality':'1.00001'}},rows,criteria,None)['a']['price']
+    criteria=[{'id':'price','unit':'usd','minimum':'0','maximum':None},{'id':'quality','unit':'points','minimum':'0','maximum':'100'}]
+    assert matrix_errors({'a':{'price':'100','quality':'100'}},rows,criteria,'100','USD')=={}
+    assert matrix_errors({'a':{'price':'99','quality':'101'}},rows,criteria,'100','USD')['a']['price']
+    assert matrix_errors({},rows,criteria,None,'USD')['a']['quality']=='Enter a value.'
+    assert matrix_errors({'a':{'price':'NaN','quality':'1.00001'}},rows,criteria,None,'USD')['a']['price']
 
 @pytest.mark.skipif(os.getenv('SDSS_RUN_DATABASE_TESTS')!='1',reason='Explicit cloud opt-in required')
 def test_matrix_persistence_and_conflicts(monkeypatch):
@@ -92,3 +92,30 @@ def test_recovery_requires_matching_meaning_currency_and_current_validation():
     assert matrix_recovery(row,criteria,[{'id':'a','total_price':'105'},suppliers[1]],selected)['entries']['a']['price'] is None
     bounded=[selected[0],{**selected[1],'maximum':'80'}]
     assert matrix_recovery(row,criteria,suppliers,bounded)['entries']['a']['quality'] is None
+
+
+def test_legacy_repurposed_price_requires_fresh_measurement():
+    from workflow import matrix_token
+
+    timing = {'id': 'price', 'selected': True, 'unit': 'days', 'name': 'Lead time', 'direction': 'cost'}
+    quality = {'id': 'quality', 'selected': True, 'unit': 'points', 'name': 'Quality', 'direction': 'benefit'}
+    selected = [timing, quality]
+    suppliers = [{'id': 'a', 'name': 'Alpha', 'total_price': '100', 'updated_at': '2026-01-01', 'revision': 1}]
+    criteria = {'revision': 1, 'currency': 'USD', 'configuration': {'criteria': selected, 'maximum_price': '110'}}
+    weights = {'revision': 1}
+    # The original fingerprint did not encode whether a ceiling was configured.
+    uncapped = {**criteria, 'configuration': {**criteria['configuration'], 'maximum_price': None}}
+    from hashlib import sha256
+    old_context = sha256(b'[1, "USD", 1, [["a", "2026-01-01", 1]]]').hexdigest()
+    assert matrix_token(uncapped, weights, suppliers) == old_context
+    monetary = {**criteria, 'configuration': {'criteria': [{**timing, 'unit': 'USD'}, quality], 'maximum_price': '110'}}
+    assert matrix_token(monetary, weights, suppliers) == old_context
+    row = {'revision': 1, 'context': old_context, 'entries': {'a': {'price': '100', 'quality': '9'}},
+           'input_basis': {'criteria': selected, 'currency': 'USD'}}
+    context = matrix_token(criteria, weights, suppliers)
+    result = matrix_json(row, criteria, suppliers, selected, context)
+    assert result['needs_review'] and not result['ready']
+    assert result['recovery']['entries']['a'] == {'price': None, 'quality': '9'}
+    row['input_basis']['price_unit_checked'] = True
+    row['entries']['a']['price'] = '5'
+    assert matrix_recovery(row, criteria, suppliers, selected)['entries']['a']['price'] == '5'

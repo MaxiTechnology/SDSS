@@ -2,13 +2,37 @@
 import hashlib
 import json
 from datetime import datetime
+from typing import Literal, get_args
 from uuid import UUID
 
 STATUSES=('Draft','In progress','Ready to evaluate','Evaluated','Approved','Deferred','Needs review')
+Currency = Literal["USD", "EUR", "GBP", "RUB", "GHS"]
+
+
+def capped_price_unit(configuration):
+    if configuration['maximum_price'] is None:
+        return None
+    for criterion in configuration['criteria']:
+        if criterion['selected'] and criterion['id'] == 'price':
+            return criterion['unit'].strip().upper()
+    return None
+
+
+def price_unit_conflict(configuration, currency):
+    unit = capped_price_unit(configuration)
+    if unit in get_args(Currency) and unit != currency:
+        return f"Review the price criterion in Criteria. Its unit is {unit} and the eligibility price is in {currency}."
+    return None
 
 
 def matrix_token(criteria,weights,eligible):
-    return hashlib.sha256(json.dumps([criteria['revision'],criteria['currency'],weights['revision'],[(s['id'],s['updated_at'],s['revision']) for s in eligible]],default=str).encode()).hexdigest()
+    inputs = [criteria['revision'], criteria['currency'], weights['revision'],
+              [(s['id'], s['updated_at'], s['revision']) for s in eligible]]
+    unit = capped_price_unit(criteria['configuration'])
+    if unit is not None and unit != criteria['currency']:
+        # Older matrices forced reviewed money into this independent measurement.
+        inputs.append(['independent_price_unit', unit])
+    return hashlib.sha256(json.dumps(inputs, default=str).encode()).hexdigest()
 
 
 def derive(project,suppliers,criteria,weights,reviews,matrix,run,decision,eligibility_fn,errors_fn,*,include_current=False):
@@ -17,7 +41,7 @@ def derive(project,suppliers,criteria,weights,reviews,matrix,run,decision,eligib
     ready=False;run_current=False
     if len(suppliers)>=2:
         stage='Criteria';path=prefix+'/criteria'
-        if criteria:
+        if criteria and not price_unit_conflict(criteria['configuration'], project['currency']):
             criteria={**criteria,'currency':project['currency']}
             selected=[c for c in criteria['configuration']['criteria'] if c['selected']]
             method=weights['method'] if weights else 'manual'
@@ -33,7 +57,7 @@ def derive(project,suppliers,criteria,weights,reviews,matrix,run,decision,eligib
                 if len(eligible)>=2:
                     stage='Evaluation matrix';path=prefix+'/matrix'
                     token=matrix_token(criteria,weights,eligible)
-                    ready=bool(matrix and matrix['context']==token and not errors_fn(matrix['entries'],eligible,selected,criteria['configuration']['maximum_price']))
+                    ready=bool(matrix and matrix['context']==token and not errors_fn(matrix['entries'],eligible,selected,criteria['configuration']['maximum_price'],project['currency']))
                     if ready:
                         status='Ready to evaluate'
                         run_current=bool(run and run['context']==token and run['matrix_revision']==matrix['revision'])

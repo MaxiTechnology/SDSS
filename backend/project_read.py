@@ -1,6 +1,12 @@
 """One-statement snapshots for project GET pages; write paths keep their locks."""
 from fastapi import HTTPException
-from workflow import _record,matrix_token
+from workflow import _record,matrix_token,price_unit_conflict
+
+
+def require_compatible_price_unit(configuration, currency):
+    conflict = price_unit_conflict(configuration, currency)
+    if conflict:
+        raise HTTPException(422, conflict)
 
 FIELDS={
  'suppliers':"COALESCE((SELECT jsonb_agg(to_jsonb(s) ORDER BY s.created_at,s.id) FROM project_suppliers s WHERE s.project_id=p.id),'[]'::jsonb)",
@@ -30,6 +36,7 @@ class ProjectRead:
         return {**row,'currency':self.project['currency']}
     def eligibility(self):
         criteria=self.criteria();weights=self.get('weights')
+        require_compatible_price_unit(criteria['configuration'], criteria['currency'])
         if not weights or not weights['approved'] or weights['criteria_revision']!=criteria['revision']:
             raise HTTPException(422,'Approve weights for the current criteria before reviewing eligibility.')
         if weights['method']=='ai':

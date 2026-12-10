@@ -10,13 +10,15 @@ def calculate(entries, suppliers, criteria, weights):
         best, worst = {}, {}
         for c in criteria:
             cid = c['id']
+            weight = Decimal(str(weights[cid]))
             values = {s['id']: Decimal(str(entries[s['id']][cid])) for s in suppliers}
             norm = sum(v*v for v in values.values()).sqrt()
-            if norm == 0:
+            if norm == 0 and weight != 0:
                 raise ValueError(f"{c['name']} contains only zero values. Review this criterion before calculating.")
             for sid, value in values.items():
-                normalized[sid][cid] = value / norm
-                weighted[sid][cid] = normalized[sid][cid] * Decimal(str(weights[cid])) / 100
+                # A zero-norm, zero-weight dimension has no direction or distance contribution.
+                normalized[sid][cid] = value / norm if norm else None
+                weighted[sid][cid] = normalized[sid][cid] * weight / 100 if norm else Decimal(0)
             column = [v[cid] for v in weighted.values()]
             best[cid], worst[cid] = (min(column), max(column)) if c['direction'] == 'cost' else (max(column), min(column))
         rows = []
