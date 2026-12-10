@@ -108,6 +108,7 @@ def create_template(payload:TemplateCreate):
         if state.project['updated_at']!=payload.expected_source_updated_at or criteria['revision']!=payload.expected_criteria_revision or weight_revision!=payload.expected_weight_revision:
             raise HTTPException(409,'The source project changed. Refresh the library before saving a template.')
         config=CriteriaConfiguration(**criteria['configuration']).model_dump(mode='json')
+        project_read.require_compatible_price_unit(config, state.project['currency'])
         weights=None
         if payload.include_weights:
             state.eligibility()
@@ -138,6 +139,7 @@ def preview_template(template_id:UUID,project_id:UUID):
     if not template['active']:raise HTTPException(422,'This template is archived.')
     if row['supplier_count']<2:raise HTTPException(422,'Add at least two suppliers before applying a template.')
     if row['currency']!=template['currency']:raise HTTPException(422,'Project and template currencies must match. No currency conversion is performed.')
+    project_read.require_compatible_price_unit(template['configuration'], row['currency'])
     return {'project_id':str(row['id']),'project_name':row['name'],'project_updated_at':row['updated_at'].isoformat(),'criteria_revision':row['criteria_revision'],'weight_revision':row['weight_revision'],'template':template_json(template)}
 
 
@@ -175,6 +177,7 @@ def apply_template(template_id:UUID,payload:TemplateApply):
         if project['updated_at']!=payload.expected_project_updated_at or revision!=payload.expected_criteria_revision or weight_revision!=payload.expected_weight_revision:
             raise HTTPException(409,'The target project changed. Preview it again before replacing criteria.')
         configuration=CriteriaConfiguration(**template['configuration']).model_dump(mode='json')
+        project_read.require_compatible_price_unit(configuration, project['currency'])
         values=template['weights'] or {r['id']:'0.00' for r in configuration['criteria'] if r['selected']}
         parsed=ManualWeightsSave(weights=values,criteria_revision=revision+1,expected_revision=weight_revision,approved=False)
         if set(parsed.weights)!={r['id'] for r in configuration['criteria'] if r['selected']}:raise HTTPException(422,'The template weights do not match its selected criteria.')

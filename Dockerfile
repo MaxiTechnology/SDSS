@@ -14,6 +14,7 @@ COPY backend/requirements-lock.txt ./requirements-lock.txt
 RUN pip install --no-cache-dir -r requirements-lock.txt
 RUN useradd --create-home --uid 10001 ssdss
 COPY backend/*.py ./
+COPY backend/migrations ./migrations
 COPY backend/assets ./assets
 COPY --from=frontend /build/dist ./frontend_dist
 COPY deploy/start.sh ./start.sh

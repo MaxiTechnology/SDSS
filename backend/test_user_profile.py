@@ -1,6 +1,7 @@
 """Profile validation and opt-in tests against a separate local PostgreSQL database."""
 from io import BytesIO
 import os
+from pathlib import Path
 import secrets
 import subprocess
 import sys
@@ -78,6 +79,16 @@ def test_profile_persistence_permissions_and_migrations(monkeypatch):
     monkeypatch.setattr(database, 'connect', connect)
     monkeypatch.setenv('SDSS_ALLOWED_ORIGINS', 'http://127.0.0.1:5173')
     clients = []
+
+    def signed_in(name):
+        client = TestClient(app, base_url='http://127.0.0.1:5173')
+        clients.append(client)
+        client.headers['Origin'] = 'http://127.0.0.1:5173'
+        response = client.post('/api/auth/login', json={'username': name, 'password': secret})
+        assert response.status_code == 200
+        client.headers['X-CSRF-Token'] = response.json()['csrf_token']
+        return client
+
     try:
         with connect() as connection:
             connection.execute('CREATE TABLE sdss_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())')
@@ -91,7 +102,15 @@ def test_profile_persistence_permissions_and_migrations(monkeypatch):
             before_user = connection.execute('SELECT * FROM auth_users WHERE id=%s', (admin_id,)).fetchone()
             before_project = connection.execute('SELECT * FROM purchasing_projects WHERE id=%s', (project_id,)).fetchone()
             connection.execute('DELETE FROM sdss_migrations WHERE version=16')
-            database.migrate(connection)
+        admin = signed_in('profile-admin')
+        assert admin.get('/api/projects').status_code == 200
+        assert admin.get('/api/profile').status_code == 503
+        migration = Path(database.__file__).with_name('migrations') / '016_profile_photos.sql'
+        for _ in range(2):
+            with connect() as connection:
+                connection.execute(migration.read_text(encoding='utf-8'))
+        assert admin.get('/api/profile').status_code == 200
+        with connect() as connection:
             database.migrate(connection)
             assert connection.execute('SELECT max(version) AS version FROM sdss_migrations').fetchone()['version'] == 16
             assert connection.execute('SELECT * FROM auth_users WHERE id=%s', (admin_id,)).fetchone() == before_user
@@ -103,16 +122,7 @@ def test_profile_persistence_permissions_and_migrations(monkeypatch):
                     (uuid4(), role, 'Synthetic ' + role, role, auth.HASHER.hash(secret)),
                 )
 
-        def signed_in(name):
-            client = TestClient(app, base_url='http://127.0.0.1:5173')
-            clients.append(client)
-            client.headers['Origin'] = 'http://127.0.0.1:5173'
-            response = client.post('/api/auth/login', json={'username': name, 'password': secret})
-            assert response.status_code == 200
-            client.headers['X-CSRF-Token'] = response.json()['csrf_token']
-            return client
-
-        admin, officer, approver = [signed_in(name) for name in ('profile-admin', 'officer', 'approver')]
+        officer, approver = [signed_in(name) for name in ('officer', 'approver')]
         for client in (admin, officer, approver):
             profile = client.get('/api/profile').json()
             assert profile['photo_version'] is None
