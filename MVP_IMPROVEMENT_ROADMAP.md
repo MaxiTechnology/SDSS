@@ -1,5 +1,7 @@
 # SUPPLIER-SMART DSS improvement roadmap
 
+**Phase 1 update at `016b73f`.** D01 (price-criterion units, test M12) and M01 (zero-weight TOPSIS, test M06) are complete and verified. The table and submission sequence below preserve the original plan. Its remaining Phase 1 items are S01 (PDF parser), D02 (timestamp handling) and S02 (access boundary). [Verification results](MVP_TEST_RESULTS.md#follow-up-verification-at-016b73f)
+
 10 December 2026. These are recommendations following the audit. Estimates are hands-on person-days for someone familiar with the codebase; supervision and participant scheduling can add elapsed time. The [issue register](MVP_AUDIT_REPORT.md) defines acceptance tests. The [matrix](MVP_REQUIREMENTS_MATRIX.md) distinguishes university requirements from earlier product proposals.
 
 | Phase | Tasks and priority | Dependencies | Effort | Expected result and acceptance criteria |

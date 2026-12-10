@@ -2,6 +2,15 @@
 
 10 December 2026. Working tree at `e8b91d8` with pre-existing local changes. IDs below identify individual scenarios. Repeated runs overlap; adding their pass counts would overstate coverage. Production requests were public and read-only. All audit-created database records were synthetic and local. Two isolated provider calls used invented inputs and did not store suggestions in the application.
 
+## Follow-up verification at 016b73f
+
+The local run used the committed source and a disposable PostgreSQL instance. All 16 targeted tests passed in 27.80 seconds with one Starlette test-client deprecation warning. The rows below describe two regression cases from that run. The original execution record and its M06 and M12 failures follow.
+
+| Original test / issue | Expected result | Observed at `016b73f` | Status | Regression evidence |
+|---|---|---|---|---|
+| M12 / D01 · Price-criterion units | Evaluate lead time in days and enforce eligibility in project currency. | Five days saved alongside a €100 review. A €110 ceiling admitted €110 and excluded €111. Changing USD to EUR flagged the stored USD unit. An affected legacy matrix required a fresh measurement. | Fixed and verified | [API journey](https://github.com/MaxiTechnology/SDSS/blob/016b73f/backend/test_manual_journey.py#L86) · [Legacy matrix](https://github.com/MaxiTechnology/SDSS/blob/016b73f/backend/test_matrix.py#L97) |
+| M06 / M01 · Zero-weight TOPSIS | An all-zero column with 0% weight contributes zero distance. | Scores, distances and ranks matched the calculation with the column omitted. Scores were 1, 1, 0 and ranks were 1, 1, 3. Assigning the column positive weight produced a validation error. | Fixed and verified | [TOPSIS regression](https://github.com/MaxiTechnology/SDSS/blob/016b73f/backend/test_topsis.py#L31) |
+
 ## Execution record
 
 | Test ID | Module | Test scenario | Expected result | Actual result | Status | Evidence |

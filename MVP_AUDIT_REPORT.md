@@ -2,6 +2,8 @@
 
 **10 December 2026 · Verified technical readiness 79/100 · Defence verdict: Requires significant corrections.**
 
+**Follow-up at `016b73f`.** D01 (price-criterion units) and M01 (zero-weight TOPSIS) are fixed and verified. Both fixes landed in `23a2402`. The 79/100 score and defence verdict record the original audit at `e8b91d8`. The follow-up covered these two findings and did not rescore the MVP. [Verification results](MVP_TEST_RESULTS.md#follow-up-verification-at-016b73f)
+
 The general-purpose supplier-selection MVP can take a real user from login through supplier and criterion entry, weight approval, TOPSIS ranking, sensitivity analysis, a human decision and a saved PDF. All five real-browser journeys passed together against disposable PostgreSQL after the audit harness was aligned with the current UI. The source application's own unchanged live suite failed before completing login. The offline unit tests alone would have given a misleading picture in both directions. [Test results](MVP_TEST_RESULTS.md)
 
 The university passport's central applied decision-support objective is substantially achieved. Full academic acceptance remains open. The strongest product defects are a vulnerable PDF parser on the evidence-upload path and a mismatch between editable criterion semantics and monetary validation. The strongest documentary gaps are the two-student passport versus recorded individual work, trial feedback from target users, and a final release-linked evidence pack. No academic point rubric was identified. [Requirements traceability](MVP_REQUIREMENTS_MATRIX.md)
@@ -106,6 +108,8 @@ No observed P0 is assigned. P1 items affect submission, core input integrity or 
 
 ### D01 · P1 High · Criteria, eligibility and currency
 
+**Fixed and verified at `016b73f`.** Lead time in days saved independently of the monetary eligibility review. A change of project currency flagged the old monetary unit for review. The original finding follows. [M12 follow-up](MVP_TEST_RESULTS.md#follow-up-verification-at-016b73f)
+
 The editable criterion with ID price remains tied to monetary eligibility regardless of its label/unit. M12 rejected five days against a price of 100. A project currency edit also leaves stored criterion units in place. `frontend/src/criteria.tsx:26`; `backend/app.py:141,306,548,563`
 
 **Root cause and impact.** Validation binds to a hidden ID independently of visible semantics. Users can be pushed into entering the wrong quantity.
@@ -165,6 +169,8 @@ Signed-in users share project, supplier, ranking and evidence reads. Profile pho
 **Acceptance and verification.** For demonstration, document access boundaries. For multi-tenant use, verify membership across search, reads, writes, evidence and reports using two organizations.
 
 ### M01 · P2 Medium · TOPSIS zero-weight criteria
+
+**Fixed and verified at `016b73f`.** A zero-weight, all-zero column gave the same scores, distances and ties as omitting the column. The original finding follows. [M06 follow-up](MVP_TEST_RESULTS.md#follow-up-verification-at-016b73f)
 
 An all-zero column aborts calculation even when its weight is zero and another criterion distinguishes the suppliers. M06 expects B=1, A=0 on the active dimension. `backend/topsis.py:12`; `backend/app.py:355`; `backend/test_topsis.py:16`
 

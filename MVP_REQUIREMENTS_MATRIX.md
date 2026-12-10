@@ -1,5 +1,7 @@
 # SUPPLIER-SMART DSS requirements traceability
 
+**Follow-up at `016b73f`.** The price-unit gap recorded under P03 and P21 (issue D01) and the zero-weight TOPSIS gap under P05 (issue M01) are fixed and verified. The matrix below retains the original requirement assessments at `e8b91d8`. [Regression evidence for both gaps](MVP_TEST_RESULTS.md#follow-up-verification-at-016b73f)
+
 10 December 2026. The [translated university project passport](<../../Паспорт проекта_новый.ru.en.docx>) supplies the academic requirements. Paragraph numbers include Word table paragraphs. Its tourist-trip example illustrates the method. The SDSS [iteration records](../Iterations), [Task 3 formalization](<../SSDSS_Formalization_of_Decision-Making_Problem(TASK_3).docx>), [implementation backlog](../SDSS-implementation-backlog.md), development start plan, interim slides, repository README, deployment notes, prior review and acceptance records are supporting evidence. The semester folder also contains CIVIC DESK reports on citizen complaints, which concern another application. No official numerical grading rubric was identified. Grouped rows retain the passport's subclauses.
 
 ## Official requirements
