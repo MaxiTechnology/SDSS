@@ -7,6 +7,7 @@ const blank = { name: "", location: "", description: "" };
 export function Suppliers({ projectId, reference }: { projectId: string; reference: string }) {
   const base = `/api/projects/${projectId}/suppliers`;
   const [rows, setRows] = useState<Supplier[]>([]);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -23,7 +24,7 @@ export function Suppliers({ projectId, reference }: { projectId: string; referen
     catch (e) { setError(e instanceof Error ? e.message : "Could not load suppliers."); }
     finally { setLoading(false); }
   }
-  useEffect(() => { void load(); }, [projectId]);
+  useEffect(() => { setSearch(""); void load(); }, [projectId]);
   useEffect(() => {
     if (modal) {
       dialog.current?.showModal();
@@ -76,14 +77,19 @@ export function Suppliers({ projectId, reference }: { projectId: string; referen
     } catch (e) { setError(e instanceof Error ? e.message : "Could not remove supplier."); }
     finally { setBusy(false); }
   }
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleRows = rows.filter(row => row.name.toLowerCase().includes(normalizedSearch));
   return <section className="supplier-page project-suppliers" aria-label="Project suppliers">
     <div className="card-heading"><div><h2>Project suppliers</h2><p>Project {reference}</p></div><button className="primary" disabled={loading || busy || !!error} onClick={() => open()}>+ Add Supplier</button></div>
     {error && <div className="error" role="alert">{error}<button onClick={() => void load()}>Refresh suppliers</button></div>}
     {notice && <div className="success" role="status">{notice}</div>}
     {loading ? <p role="status">Loading suppliers…</p> : !error && <>
       <div className={rows.length >= 2 ? "success" : "info"} role="status"><span><strong>{rows.length} saved supplier{rows.length === 1 ? "" : "s"}</strong> · {rows.length === 0 ? "Add at least two suppliers to continue." : rows.length === 1 ? "Add at least one more supplier to continue." : "Minimum of two met."}</span></div>
+      <label className="supplier-search">Search suppliers by name
+        <input type="search" aria-label="Search project suppliers by name" placeholder="Enter a supplier name" value={search} onChange={e => setSearch(e.target.value)} />
+      </label>
       <div className="table-card">
-        {rows.length === 0 ? <div className="empty"><h2>No suppliers added yet</h2><p>Add your first supplier to begin.</p></div> : <div className="table-scroll" role="region" aria-label="Project suppliers table" tabIndex={0}><table><thead><tr><th>Supplier name</th><th>Location</th><th>Description</th><th>Actions</th></tr></thead><tbody>{rows.map(row => <tr key={row.id}><td><div className="project-name"><span className="project-icon">{row.name.split(/\s+/).map(v=>v[0]).slice(0,2).join("").toUpperCase()}</span><strong>{row.name}</strong></div></td><td>{row.location || "Not specified"}</td><td className="supplier-description">{row.description || "Not specified"}</td><td><div className="actions"><button className="secondary" disabled={busy} aria-label={`Edit ${row.name}`} onClick={() => open(row)}>Edit</button><button className="secondary supplier-remove" disabled={busy} aria-label={`Remove ${row.name}`} onClick={() => void remove(row)}>Remove</button></div></td></tr>)}</tbody></table></div>}
+        {rows.length === 0 ? <div className="empty"><h2>No suppliers added yet</h2><p>Add your first supplier to begin.</p></div> : visibleRows.length === 0 ? <p className="supplier-search-empty" role="status">No suppliers match your search.</p> : <div className="table-scroll" role="region" aria-label="Project suppliers table" tabIndex={0}><table><thead><tr><th>Supplier name</th><th>Location</th><th>Description</th><th>Actions</th></tr></thead><tbody>{visibleRows.map(row => <tr key={row.id}><td><div className="project-name"><span className="project-icon">{row.name.split(/\s+/).map(v=>v[0]).slice(0,2).join("").toUpperCase()}</span><strong>{row.name}</strong></div></td><td>{row.location || "Not specified"}</td><td className="supplier-description">{row.description || "Not specified"}</td><td><div className="actions"><button className="secondary" disabled={busy} aria-label={`Edit ${row.name}`} onClick={() => open(row)}>Edit</button><button className="secondary supplier-remove" disabled={busy} aria-label={`Remove ${row.name}`} onClick={() => void remove(row)}>Remove</button></div></td></tr>)}</tbody></table></div>}
       </div>
     </>}
     <div className="supplier-footer"><button className="secondary" onClick={() => {location.hash=`/projects/${projectId}`;}}>← Back to Project Details</button><div><button className="primary" disabled={loading || busy || !!error || rows.length < 2} onClick={async () => {try {await api(`/api/projects/${projectId}/supplier-readiness`); location.hash=`/projects/${projectId}/criteria`;} catch(e) {setError(e instanceof Error ? e.message : "Could not verify suppliers.");}}} title="Configure scoring criteria and mandatory requirements">Continue to Criteria & Weights →</button></div></div>

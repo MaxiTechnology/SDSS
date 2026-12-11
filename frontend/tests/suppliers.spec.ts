@@ -42,6 +42,53 @@ test('supplier records persist through reload, edits and removal; failed saves r
  await page.reload();await expect(page.getByRole('row')).toHaveCount(2);
 });
 
+test('project supplier search matches names locally and clearing restores all records',async({page})=>{
+ const project={id:'p1',reference:'PRJ-TEST',name:'Test project',currency:'USD',category:'',estimated_budget:null,target_date:null,description:'',status:'Draft',updated_at:'2026-11-16T10:00:00Z'};
+ const supplierRows=[
+  {id:'s1',name:'Dell Technologies',location:'Austin',description:'Computers',updated_at:project.updated_at},
+  {id:'s2',name:'Apex Systems',location:'London',description:'Services',updated_at:project.updated_at},
+  {id:'s3',name:'Lenovo Group',location:'Hong Kong',description:'Computers',updated_at:project.updated_at},
+ ];
+ const supplierRequests:{method:string;path:string}[]=[];
+ await page.route('**/api/projects**',async route=>{
+  const request=route.request(),url=new URL(request.url());
+  if(url.pathname.endsWith('/suppliers')){
+   supplierRequests.push({method:request.method(),path:url.pathname});
+   return route.fulfill({json:supplierRows});
+  }
+  return route.fulfill({json:project});
+ });
+ await page.goto('/#/projects/p1/suppliers');
+ const search=page.getByRole('searchbox',{name:'Search project suppliers by name'});
+ const supplierTable=page.locator('.project-suppliers tbody tr');
+ await expect(search).toBeVisible();
+ await expect(supplierTable).toHaveCount(3);
+ const requestsBeforeSearch=supplierRequests.length;
+
+ await search.fill('Dell Technologies');
+ await expect(supplierTable).toHaveCount(1);
+ await expect(supplierTable).toContainText('Dell Technologies');
+
+ await search.fill('ovo');
+ await expect(supplierTable).toHaveCount(1);
+ await expect(supplierTable).toContainText('Lenovo Group');
+
+ await search.fill('aPeX');
+ await expect(supplierTable).toHaveCount(1);
+ await expect(supplierTable).toContainText('Apex Systems');
+
+ await search.fill('No Such Supplier');
+ await expect(page.getByRole('status').filter({hasText:'No suppliers match your search.'})).toBeVisible();
+ await expect(supplierTable).toHaveCount(0);
+
+ await search.fill('');
+ await expect(supplierTable).toHaveCount(3);
+ await expect(page.getByText('3 saved suppliers',{exact:true})).toBeVisible();
+ expect(supplierRequests).toHaveLength(requestsBeforeSearch);
+ expect(supplierRequests.every(request=>request.method==='GET'&&request.path==='/api/projects/p1/suppliers')).toBe(true);
+ expect(supplierRows.map(row=>row.name)).toEqual(['Dell Technologies','Apex Systems','Lenovo Group']);
+});
+
 test('supplier loading and error do not show a saved count until retry succeeds',async({page})=>{
  const project={id:'p1',reference:'PRJ-TEST',name:'Test project',currency:'USD',category:'',estimated_budget:null,target_date:null,description:'',status:'Draft',updated_at:'2026-11-16T10:00:00Z'};
  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});let first=true;
@@ -123,11 +170,12 @@ for(const width of [1440,375])test(`supplier actions remain usable with keyboard
  await page.goto('/#/projects/p1/suppliers');
  await expect(page.getByText('2 saved suppliers',{exact:true})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
- const heading=page.locator('.project-suppliers > .card-heading'), summary=page.locator('.project-suppliers > .success'), table=page.getByRole('region',{name:'Project suppliers table'});
- const headingBox=(await heading.boundingBox())!, summaryBox=(await summary.boundingBox())!, tableBox=(await table.boundingBox())!, addBox=(await page.getByRole('button',{name:'+ Add Supplier',exact:true}).boundingBox())!;
+ const heading=page.locator('.project-suppliers > .card-heading'), summary=page.locator('.project-suppliers > .success'), searchLabel=page.locator('.project-suppliers .supplier-search'), table=page.getByRole('region',{name:'Project suppliers table'});
+ const headingBox=(await heading.boundingBox())!, summaryBox=(await summary.boundingBox())!, searchBox=(await searchLabel.boundingBox())!, tableBox=(await table.boundingBox())!, addBox=(await page.getByRole('button',{name:'+ Add Supplier',exact:true}).boundingBox())!;
  expect(Math.abs((headingBox.y+headingBox.height/2)-(addBox.y+addBox.height/2))).toBeLessThanOrEqual(1);
  expect(summaryBox.y-(headingBox.y+headingBox.height)).toBeLessThanOrEqual(12);
- expect(tableBox.y-(summaryBox.y+summaryBox.height)).toBeLessThanOrEqual(13);
+ expect(searchBox.y-(summaryBox.y+summaryBox.height)).toBeLessThanOrEqual(13);
+ expect(tableBox.y).toBeGreaterThan(searchBox.y+searchBox.height);
  const editA=(await page.getByRole('button',{name:'Edit Supplier A'}).boundingBox())!, editB=(await page.getByRole('button',{name:'Edit Supplier B'}).boundingBox())!;
  expect(Math.abs(editA.x-editB.x)).toBeLessThanOrEqual(1);
  if(width===375){
@@ -138,9 +186,13 @@ for(const width of [1440,375])test(`supplier actions remain usable with keyboard
  }
  await page.locator('.breadcrumb').focus();
  for(const name of ['+ Add Supplier','Edit Supplier A','Remove Supplier A']){
-  if(name==='Edit Supplier A')await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
   const button=page.getByRole('button',{name,exact:true});
+  let focused=false;
+  for(let i=0;i<8;i++){
+   await page.keyboard.press('Tab');
+   if(await button.evaluate(el=>el===document.activeElement)){focused=true;break;}
+  }
+  expect(focused).toBe(true);
   await expect(button).toBeFocused();
   expect(await button.evaluate(el=>getComputedStyle(el).outlineStyle)).not.toBe('none');
  }

@@ -1091,6 +1091,8 @@ aside { overflow-y: auto; }
 .project-suppliers > .card-heading { align-items:center; gap:12px; margin-bottom:12px; }
 .project-suppliers > .card-heading p { margin:4px 0 0; }
 .project-suppliers > .info, .project-suppliers > .success, .project-suppliers > .error { margin-bottom:12px; }
+.project-suppliers .supplier-search { margin:0 0 12px; max-width:480px; }
+.project-suppliers .supplier-search-empty { margin:0; padding:16px; }
 .project-suppliers .table-scroll th { padding:12px 16px; }
 .project-suppliers .table-scroll td { padding:14px 16px; vertical-align:middle; }
 .project-suppliers .table-scroll .actions { flex-wrap:nowrap; }
