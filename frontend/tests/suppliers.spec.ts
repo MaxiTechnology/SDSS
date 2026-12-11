@@ -184,7 +184,7 @@ for(const width of [1440,375])test(`supplier actions remain usable with keyboard
   await table.focus();await page.keyboard.press('ArrowRight');
   await expect.poll(()=>table.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
  }
- await page.locator('.breadcrumb').focus();
+ await page.getByRole('navigation',{name:'Breadcrumb'}).getByRole('button',{name:'PRJ-TEST'}).focus();
  for(const name of ['+ Add Supplier','Edit Supplier A','Remove Supplier A']){
   const button=page.getByRole('button',{name,exact:true});
   let focused=false;

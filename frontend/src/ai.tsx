@@ -1,5 +1,6 @@
 import {useEffect,useState,useRef} from 'react';
 import {api} from './api';
+import {useUnsavedChanges} from './unsaved-changes';
 type Suggestion={id:string;provider:string;model:string;priorities:string;summary:string;weights:Record<string,string>;rationales:Record<string,string>;input_context:{category:string;criteria:{id:string;name:string;unit:string;direction:string}[]}};
 type Saved={criteria:{id:string;name:string;unit:string}[];criteria_revision:number;context:Suggestion['input_context'];revision:number;weight_revision:number;weights:Record<string,string>;notes:string;suggestion:Suggestion|null;approved:boolean;needs_review:boolean;active_method:string|null;configured:boolean};
 type Version={revision:number;created_at:string;snapshot:{event:string;approved:boolean;notes:string;weights:Record<string,string>;suggestion:Suggestion}};
@@ -13,7 +14,7 @@ export function AIWeighting({projectId}:{projectId:string}){
  useEffect(()=>{void load();return()=>{loadSequence.current++;historySequence.current++;};},[projectId]);
  const prioritiesChanged=priorities!==(saved?.suggestion?.priorities||'');
  const dirty=!!saved&&(JSON.stringify(weights)!==JSON.stringify(saved.weights)||notes!==saved.notes||prioritiesChanged);
- useEffect(()=>{const handler=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler);},[dirty]);
+ useUnsavedChanges(dirty);
  const valid=Object.values(weights).every(v=>/^\d+(\.\d{1,2})?$/.test(v)&&Number(v)<=100);
  const total=Object.values(weights).reduce((sum,v)=>sum+Math.round(Number(v||0)*100),0);
  const adjusted=!!saved?.suggestion&&Object.keys(weights).some(k=>Number(weights[k])!==Number(saved.suggestion!.weights[k]));

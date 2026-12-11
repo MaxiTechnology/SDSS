@@ -1,5 +1,6 @@
 """Critical manual journey through real API handlers and isolated PostgreSQL storage."""
 import os
+from contextlib import contextmanager
 from io import BytesIO
 from uuid import uuid4
 import pytest
@@ -10,8 +11,8 @@ import database
 from app import app
 
 
-@pytest.mark.skipif(os.getenv('SDSS_RUN_DATABASE_TESTS')!='1',reason='Explicit cloud opt-in required')
-def test_manual_journey_with_mandatory_checks_and_report(monkeypatch):
+@contextmanager
+def isolated_api(monkeypatch):
     original=database.connect;schema='sdss_test_'+uuid4().hex
     with original() as conn: conn.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
     def isolated():
@@ -25,6 +26,14 @@ def test_manual_journey_with_mandatory_checks_and_report(monkeypatch):
     try:
         with isolated() as conn:
             database.migrate(conn);database.migrate(conn)
+        yield request
+    finally:
+        with original() as conn: conn.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(schema)))
+
+
+@pytest.mark.skipif(os.getenv('SDSS_RUN_DATABASE_TESTS')!='1',reason='Database tests require explicit opt-in')
+def test_manual_journey_with_mandatory_checks_and_report(monkeypatch):
+    with isolated_api(monkeypatch) as request:
         pid=str(uuid4());base='/api/projects/'+pid
         project=request('POST','/api/projects',{'id':pid,'name':'Synthetic manual acceptance','currency':'USD','estimated_budget':'500'},201)
         assert request('GET',base)['name']==project['name']
@@ -71,5 +80,49 @@ def test_manual_journey_with_mandatory_checks_and_report(monkeypatch):
         assert request('GET',base+'/rankings')['stale']
         assert request('GET',base+'/decisions')['decisions'][0]['stale']
         assert request('GET',path)==report
-    finally:
-        with original() as conn: conn.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(schema)))
+
+
+@pytest.mark.skipif(os.getenv('SDSS_RUN_DATABASE_TESTS')!='1',reason='Database tests require explicit opt-in')
+def test_currency_change_and_nonmonetary_price_column_through_ranking(monkeypatch):
+    with isolated_api(monkeypatch) as request:
+        pid = str(uuid4())
+        base = '/api/projects/' + pid
+        project = {'id': pid, 'name': 'Timing assessment', 'currency': 'USD'}
+        request('POST', '/api/projects', project, 201)
+        suppliers = [request('POST', base + '/suppliers', {'id': str(uuid4()), 'name': name}, 201)
+                     for name in ('Alpha', 'Beta', 'Over cap')]
+        price = {'id': 'price', 'name': 'Total price', 'unit': 'USD', 'direction': 'cost'}
+        quality = {'id': 'quality', 'name': 'Quality', 'unit': 'points', 'direction': 'benefit'}
+        config = {'criteria': [price, quality], 'maximum_price': '110', 'expected_revision': 0}
+        request('PUT', base + '/criteria', config)
+        request('PUT', base, {'name': project['name'], 'currency': 'EUR',
+                              'expected_updated_at': request('GET', base)['updated_at']})
+        assert request('GET', '/api/projects')[0]['workflow_stage'] == 'Criteria'
+        for error in (request('GET', base + '/eligibility', status=422),
+                      request('PUT', base + '/criteria', {**config, 'expected_revision': 1}, 422)):
+            assert 'USD' in error['detail'] and 'EUR' in error['detail']
+
+        timing = {**price, 'name': 'Lead time', 'unit': 'days'}
+        request('PUT', base + '/criteria', {**config, 'criteria': [timing, quality], 'expected_revision': 1})
+        weights = {'price': '100', 'quality': '0'}
+        request('PUT', base + '/weights/manual', {'weights': weights, 'approved': True,
+                                                   'expected_revision': 0, 'criteria_revision': 2})
+        for supplier, amount in zip(suppliers, ('100', '110', '111')):
+            request('PUT', base + '/eligibility/' + supplier['id'], {
+                'criteria_revision': 2, 'supplier_updated_at': supplier['updated_at'],
+                'currency': 'EUR', 'total_price': amount, 'expected_revision': 0})
+        pool = request('GET', base + '/eligibility')
+        assert {s['name']: s['price_status'] for s in pool['suppliers']} == {
+            'Alpha': 'passed', 'Beta': 'passed', 'Over cap': 'failed'}
+        matrix = request('GET', base + '/matrix')
+        entries = {s['id']: {'price': days, 'quality': '0'} for s, days in zip(suppliers, ('5', '8'))}
+        saved = request('PUT', base + '/matrix', {'context': matrix['context'], 'expected_revision': 0,
+                                                  'entries': entries})
+        assert saved['ready'] and request('GET', base + '/matrix')['entries'] == entries
+        run = request('POST', base + '/rankings', {'context': matrix['context'], 'matrix_revision': saved['revision']})
+        rows = run['snapshot']['result']['rows']
+        assert [(r['name'], r['rank'], float(r['score'])) for r in rows] == [('Alpha', 1, 1), ('Beta', 2, 0)]
+        request('POST', base + '/sensitivity', {'baseline_id': run['id'], 'weights': weights})
+        err = request('POST', base + '/sensitivity', {'baseline_id': run['id'], 'weights': {'price': '99', 'quality': '1'}}, 422)
+        assert 'only zero' in err['detail']
+        assert request('GET', base + '/rankings')['snapshot'] == run['snapshot']

@@ -2,6 +2,8 @@
 
 The main navigation now opens Suppliers, Criteria & Weighting, Evaluations and Reports alongside Dashboard, Purchasing Projects and Administrator User Accounts. All signed-in roles can read the shared procurement workspace. Only Administrators and Procurement Officers can prepare supplier entries or templates; final decision permissions remain unchanged.
 
+On desktop, use the button beside the workspace header to collapse or expand the sidebar. The browser remembers this display preference; it does not store credentials. On narrow screens, the full navigation remains available. The SSDSS logo returns to Dashboard, and breadcrumbs link to parent pages.
+
 ## Suppliers
 
 Search project supplier entries by name, location, description, project name or reference, and filter by project. Add an entry to a selected project or copy its descriptive fields to another project. Each copy gets its own identifier. Reviews, evidence, prices and matrix inputs are not copied. This is a directory of project entries, not a deduplicated vendor identity or full supplier CRM. Existing project controls still manage edits/removals and protect against stale writes.

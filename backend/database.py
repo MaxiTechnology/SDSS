@@ -321,6 +321,10 @@ def migrate(connection):
                 INSERT INTO sdss_migrations(version) VALUES (15)
             """)
 
+        if not connection.execute("SELECT 1 FROM sdss_migrations WHERE version = 16").fetchone():
+            migration = Path(__file__).with_name('migrations') / '016_profile_photos.sql'
+            connection.execute(migration.read_text(encoding='utf-8'))
+
 if __name__ == "__main__":
     try:
         with connect() as connection:

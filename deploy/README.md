@@ -43,6 +43,20 @@ Sources checked during preparation: [Render web services](https://render.com/doc
 
 ## Updates and recovery
 
+### Dashboard profile storage error
+
+If projects load but the dashboard reports that the profile could not load, open the Neon SQL Editor for the branch and database used by the Render service's `DATABASE_URL`. Check the schema using the application's search path:
+
+```sql
+SELECT current_database(), current_schema(),
+       (SELECT max(version) FROM sdss_migrations) AS migration_version,
+       to_regclass('auth_profile_photos') AS photo_table;
+```
+
+If the version is 15 and the photo table is null, take a recovery point and run [migration 16](../backend/migrations/016_profile_photos.sql) in that editor. It creates the photo table and records the upgrade in one transaction. Run the query again to confirm version 16 and the table name. Click **Try again** on the signed-in dashboard. The running service can use the table immediately.
+
+If the table and migration already exist, check the database role used by Render and the server logs for the failing `GET /api/profile` before making schema changes.
+
 Review changes locally, run checks and push to GitHub. Take a Neon backup or recovery point before schema changes, apply reviewed migrations to the deployment database, then manually deploy the selected commit in Render. Application rollback does not reverse database migrations. Never delete deployment tables to fix a failed build. Existing uploads are stored in PostgreSQL, not on the container filesystem. Establish database backup retention, restore verification and owner-account recovery before real procurement use.
 
 Preparation validation: deployment configuration tests cover mandatory explicit database settings, TLS and exact HTTPS origins. Full image build, hosted authentication/proxy checks, backup/restore and owner acceptance remain required. No paid resource or public deployment is authorized by the mere presence of this configuration.

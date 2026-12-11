@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {api} from './api';
+import {useUnsavedChanges} from './unsaved-changes';
 type Saved={method?:string;criteria:{id:string;name:string;unit:string}[];criteria_revision:number;weights:Record<string,string>;revision:number;approved:boolean;needs_review:boolean};
 export function ManualWeighting({projectId}:{projectId:string}){
  const base=`/api/projects/${projectId}/weights/manual`;
@@ -9,7 +10,7 @@ export function ManualWeighting({projectId}:{projectId:string}){
  const total=Object.values(weights).reduce((sum,v)=>sum+Math.round(Number(v||0)*100),0);
  async function load(){setBusy(true);setError('');try{const data=await api<Saved>(base);setSaved(data);setWeights(data.weights);setReviewed(data.approved);}catch(e){setError(e instanceof Error?e.message:'Could not load weights.');}finally{setBusy(false);}}
  useEffect(()=>{void load();},[projectId]);
- useEffect(()=>{const handler=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler);},[dirty]);
+ useUnsavedChanges(dirty);
  function change(id:string,value:string){setWeights({...weights,[id]:value});setReviewed(false);setNotice('');}
  async function save(approved:boolean){if(!saved||busy||!valid)return;setBusy(true);setError('');setNotice('');try{const data=await api<Saved>(base,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({weights,criteria_revision:saved.criteria_revision,expected_revision:saved.revision,approved})});setSaved(data);setWeights(data.weights);setReviewed(data.approved);setNotice(approved?'Manual weights approved and saved.':'Draft weights saved.');}catch(e){setError(e instanceof Error?e.message:'Saving failed. Your entries are kept.');}finally{setBusy(false);}}
  if(!saved)return <section>{error?<div role="alert" className="error">{error}<button onClick={()=>void load()}>Try again</button></div>:<p>Loading weights…</p>}</section>;

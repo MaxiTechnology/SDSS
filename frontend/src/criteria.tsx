@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import {useUnsavedChanges} from './unsaved-changes';
 type Criterion={id:string;name:string;unit:string;direction:'benefit'|'cost';selected:boolean;minimum:string|null;maximum:string|null};
 type Check={id:string;name:string;requirement:string};
 type Configuration={criteria:Criterion[];mandatory_checks:Check[];maximum_price:string|null};
@@ -11,7 +12,7 @@ export function Criteria({projectId}:{projectId:string}){
  const dirty=!!saved&&JSON.stringify(form)!==JSON.stringify(saved.configuration);
  async function load(){setBusy(true);setError('');try{const result=await api<Saved>(base);setSaved(result);setForm(result.configuration);}catch(e){setError(e instanceof Error?e.message:'Could not load criteria.');}finally{setBusy(false);}}
  useEffect(()=>{void load();},[projectId]);
- useEffect(()=>{const handler=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler);},[dirty]);
+ useUnsavedChanges(dirty);
  function update(id:string,change:Partial<Criterion>){if(form)setForm({...form,criteria:form.criteria.map(c=>c.id===id?{...c,...change}:c)});setNotice('');}
  function back(){if(!dirty||confirm('Discard your unsaved criteria changes?'))location.hash=`/projects/${projectId}/suppliers`;}
  async function save(e:React.SubmitEvent<HTMLFormElement>){e.preventDefault();if(!form||!saved||busy)return;setError('');setNotice('');const names=[...form.criteria,...form.mandatory_checks].map(c=>c.name.trim().toLowerCase());if(names.some(n=>!n)||new Set(names).size!==names.length){setError('Use a unique, non-empty name for every criterion and mandatory check.');return;}const invalid=form.criteria.find(c=>!c.unit.trim()||(c.minimum!==null&&c.maximum!==null&&Number(c.minimum)>=Number(c.maximum)));if(invalid){setActive(invalid.id);setError(`Check ${invalid.name}: provide a unit and a minimum below the maximum.`);return;}setBusy(true);try{const result=await api<Saved>(base,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,expected_revision:saved.revision})});setSaved(result);setForm(result.configuration);setNotice('Criteria settings saved.');}catch(e){setError(e instanceof Error?e.message:'Could not save. Your entries are kept.');}finally{setBusy(false);}}

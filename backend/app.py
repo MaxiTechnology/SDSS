@@ -10,6 +10,9 @@ import database
 import psycopg
 import auth
 import project_read
+import user_profile
+import global_search
+from workflow import Currency
 
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
@@ -24,6 +27,8 @@ async def lifespan(application):
 
 app = FastAPI(title="SSDSS API",dependencies=[Depends(auth.authorize)],lifespan=lifespan)
 app.include_router(auth.router)
+app.include_router(user_profile.router)
+app.include_router(global_search.router)
 
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -31,6 +36,8 @@ from fastapi.exception_handlers import request_validation_exception_handler
 async def safe_validation(request,error):
     if request.url.path.startswith('/api/auth/'):
         return JSONResponse(status_code=422,content={'detail':'Check the account fields. Passwords must be 15–128 characters when creating or changing them.'})
+    if request.url.path.startswith('/api/profile'):
+        return JSONResponse(status_code=422,content={'detail':'Check the profile fields and try again.'})
     return await request_validation_exception_handler(request,error)
 
 @app.middleware('http')
@@ -57,7 +64,7 @@ def database_unavailable(request, error):
 class ProjectFields(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     category: str = Field(default="", max_length=100)
-    currency: Literal["USD", "EUR", "GBP", "RUB", "GHS"]
+    currency: Currency
     estimated_budget: Decimal | None = Field(default=None, ge=0, max_digits=16, decimal_places=2)
     target_date: date | None = None
     description: str = Field(default="", max_length=5000)
@@ -332,6 +339,7 @@ def save_criteria(project_id: UUID, payload: CriteriaSave):
     configuration = payload.model_dump(mode="json", exclude={"expected_revision"})
     with database.connect() as connection:
         project = criteria_project(connection, project_id)
+        project_read.require_compatible_price_unit(configuration, project['currency'])
         row = connection.execute("SELECT * FROM project_criteria WHERE project_id=%s FOR UPDATE", (project_id,)).fetchone()
         current = row["revision"] if row else 0
         # Identical retries are safe, including a retry after an uncertain response.
@@ -405,7 +413,7 @@ class CheckReview(BaseModel):
 
 class EligibilityReviewSave(BaseModel):
     evidence_revision: int = Field(default=0,ge=0)
-    currency: Literal['USD','EUR','GBP','RUB','GHS']
+    currency: Currency
     checks: dict[str, CheckReview] = Field(default_factory=dict, max_length=20)
     total_price: Decimal | None = Field(default=None, ge=0, max_digits=16, decimal_places=2, allow_inf_nan=False)
     criteria_revision: int = Field(gt=0)
@@ -416,6 +424,7 @@ class EligibilityReviewSave(BaseModel):
 def eligibility_context(connection, project_id):
     criteria = weighting_criteria(connection, project_id)
     criteria['currency'] = connection.execute('SELECT currency FROM purchasing_projects WHERE id=%s', (project_id,)).fetchone()['currency']
+    project_read.require_compatible_price_unit(criteria['configuration'], criteria['currency'])
     weights = connection.execute('SELECT * FROM project_weights WHERE project_id=%s', (project_id,)).fetchone()
     if not weights or not weights['approved'] or weights['criteria_revision'] != criteria['revision']:
         raise HTTPException(422, 'Approve weights for the current criteria before reviewing eligibility.')
@@ -539,7 +548,7 @@ def matrix_context(connection, project_id):
     return criteria, eligible, selected, token
 
 
-def matrix_errors(entries, suppliers, criteria, maximum_price):
+def matrix_errors(entries, suppliers, criteria, maximum_price, currency):
     errors = {}
     for supplier in suppliers:
         sid = supplier['id']
@@ -553,7 +562,8 @@ def matrix_errors(entries, suppliers, criteria, maximum_price):
                     message = 'Use a finite number with at most four decimal places.'
                 elif criterion.get('minimum') is not None and value < Decimal(str(criterion['minimum'])): message = 'Below the configured minimum.'
                 elif criterion.get('maximum') is not None and value > Decimal(str(criterion['maximum'])): message = 'Above the configured maximum.'
-                elif cid == 'price' and maximum_price is not None and (value > Decimal(str(maximum_price)) or value != Decimal(str(supplier['total_price']))):
+                elif (maximum_price is not None and cid == 'price' and criterion['unit'].strip().upper() == currency
+                      and (value > Decimal(str(maximum_price)) or value != Decimal(str(supplier['total_price'])))):
                     message = 'Price must match the total price in the eligibility review.'
             if message: errors.setdefault(sid, {})[cid] = message
     return errors
@@ -570,9 +580,13 @@ def matrix_recovery(row, criteria, suppliers, selected):
     for supplier in suppliers:
         for criterion in selected:
             cid=criterion['id'];old=previous.get(cid)
+            if (cid == 'price' and not basis.get('price_unit_checked')
+                    and criteria['configuration']['maximum_price'] is not None
+                    and criterion['unit'].strip().upper() != criteria['currency']):
+                continue
             if old and all(old.get(k)==criterion.get(k) for k in ('name','unit','direction')):
                 entries[supplier['id']][cid]=row['entries'].get(supplier['id'],{}).get(cid)
-    errors=matrix_errors(entries,suppliers,selected,criteria['configuration']['maximum_price'])
+    errors=matrix_errors(entries,suppliers,selected,criteria['configuration']['maximum_price'],criteria['currency'])
     for sid,cells in errors.items():
         for cid in cells:entries[sid][cid]=None
     count=sum(value is not None for values in entries.values() for value in values.values())
@@ -582,7 +596,7 @@ def matrix_recovery(row, criteria, suppliers, selected):
 def matrix_json(row, criteria, suppliers, selected, context):
     current = bool(row and row['context'] == context)
     entries = row['entries'] if current else {s['id']:{c['id']:None for c in selected} for s in suppliers}
-    errors = matrix_errors(entries,suppliers,selected,criteria['configuration']['maximum_price'])
+    errors = matrix_errors(entries,suppliers,selected,criteria['configuration']['maximum_price'],criteria['currency'])
     return {'entries':entries,'suppliers':[{'id':s['id'],'name':s['name']} for s in suppliers], 'criteria':selected,
             'context':context,'revision':row['revision'] if row else 0,'needs_review':bool(row and not current),
             'errors':errors,'ready':current and not errors,
@@ -608,16 +622,17 @@ def save_matrix(project_id: UUID, payload: MatrixSave):
         if context != payload.context: raise HTTPException(409,'Project inputs or eligibility changed. Reload the matrix before saving.')
         if set(payload.entries) != {s['id'] for s in suppliers} or any(set(v) != {c['id'] for c in selected} for v in payload.entries.values()):
             raise HTTPException(422,'Enter values only for current eligible suppliers and selected criteria.')
-        errors = matrix_errors(payload.entries,suppliers,selected,criteria['configuration']['maximum_price'])
+        errors = matrix_errors(payload.entries,suppliers,selected,criteria['configuration']['maximum_price'],criteria['currency'])
         if any(message != 'Enter a value.' for cells in errors.values() for message in cells.values()):
             raise HTTPException(422,'Correct out-of-range values before saving. Missing values can be saved as a draft.')
         entries = payload.model_dump(mode='json')['entries']
         row = connection.execute('SELECT * FROM project_matrix WHERE project_id=%s FOR UPDATE',(project_id,)).fetchone()
         if row and row['context'] == context and row['entries'] == entries: return matrix_json(row,criteria,suppliers,selected,context)
         if payload.expected_revision != (row['revision'] if row else 0): raise HTTPException(409,'Matrix changed in another window. Reload before saving. Your entries are kept.')
+        basis = {'currency': criteria['currency'], 'criteria': selected, 'price_unit_checked': True}
         row = connection.execute("""INSERT INTO project_matrix(project_id,entries,context,revision,input_basis) VALUES (%s,%s,%s,1,%s)
             ON CONFLICT(project_id) DO UPDATE SET entries=EXCLUDED.entries,context=EXCLUDED.context,input_basis=EXCLUDED.input_basis,
-            revision=project_matrix.revision+1,updated_at=clock_timestamp() RETURNING *""",(project_id,Jsonb(entries),context,Jsonb({'currency':criteria['currency'],'criteria':selected}))).fetchone()
+            revision=project_matrix.revision+1,updated_at=clock_timestamp() RETURNING *""",(project_id,Jsonb(entries),context,Jsonb(basis))).fetchone()
         touch_project(connection,project_id)
         return matrix_json(row,criteria,suppliers,selected,context)
 
