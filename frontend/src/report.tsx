@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {usePlan,Upgrade} from './billing';
 import {api} from './api';
 type Evidence={id:string;supplier_id:string;supplier_name:string;filename:string;check_name:string|null;size_bytes:number;sha256:string;created_at:string;uploaded_by:string};
 type Report={evidence_files?:Evidence[];evidence_note?:string;id:string;project_id:string;version:number;title:string;outcome:string;selected_supplier:string|null;recommendation:string;created_at:string;confirmed_at:string;actor:string;ranking_id:string;reference:string;reason:string;revision_reason:string;project:{name:string;category:string;currency:string;estimated_budget:string|null;target_date:string|null;description:string};method:string;weight_method:string;ai_assistance?:{provider:string;model:string;priorities:string;summary:string;review_notes:string;weights:Record<string,string>;rationales:Record<string,string>}|null;weight_diagnostics?:{cr:string;ci:string;ri:string;lambda_max:string}|null;criteria:{id:string;name:string;unit:string;direction:string;weight:string}[];rankings:{id:string;name:string;rank:number;score:string}[];values:{supplier:string;criterion:string;value:string;unit:string}[];eligibility_notes:string[];sensitivity:string;notice:string};
@@ -6,7 +7,8 @@ export function DecisionReport({projectId,decisionId}:{projectId:string;decision
  const [report,setReport]=useState<Report|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const path=`/api/projects/${projectId}/decisions/${decisionId}/report`;
  useEffect(()=>{setReport(null);setError('');api<Report>(path).then(setReport).catch(e=>setError(e.message));},[path]);
- async function download(){setBusy(true);setError('');try{
+ const plan=usePlan();
+ async function download(){if(plan&&!plan.features.includes('pdf')){setError('Advanced PDF reporting requires Professional or Business.');return;}setBusy(true);setError('');try{
  const response=await fetch(path+'.pdf',{signal:AbortSignal.timeout(30000)});
  if(!response.ok){const body=await response.json().catch(()=>({}));throw Error(body.detail||'PDF download failed. Please try again.');}
  const blob=await response.blob();const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`SSDSS-decision-${decisionId}-v${report?.version}.pdf`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -17,6 +19,7 @@ export function DecisionReport({projectId,decisionId}:{projectId:string;decision
  const url=URL.createObjectURL(await response.blob());const link=document.createElement('a');link.href=url;link.download=file.filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  }catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <section className="supplier-page decision-report">
+ {plan&&!plan.features.includes('pdf')&&<Upgrade message="Advanced PDF reporting requires Professional or Business."/>}
  <div className="report-actions"><button className="secondary" onClick={()=>location.hash=`/projects/${projectId}/decision`}>← Back to Decision</button> <button className="primary" disabled={!report||busy} onClick={download}>{busy?'Preparing PDF…':'Download PDF'}</button></div>
  {error&&<p className="error" role="alert">{error}</p>}{!report&&!error&&<p role="status">Loading saved report…</p>}
  {report&&<><div className="report-summary"><h2>{report.title} — version {report.version}</h2><p className="success">{report.outcome}</p><h3>{report.project.name}</h3>

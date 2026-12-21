@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 import database
 import psycopg
 import auth
+import billing
 import project_read
 import user_profile
 import global_search
@@ -27,6 +28,7 @@ async def lifespan(application):
 
 app = FastAPI(title="SSDSS API",dependencies=[Depends(auth.authorize)],lifespan=lifespan)
 app.include_router(auth.router)
+app.include_router(billing.router)
 app.include_router(user_profile.router)
 app.include_router(global_search.router)
 
@@ -34,7 +36,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 @app.exception_handler(RequestValidationError)
 async def safe_validation(request,error):
-    if request.url.path.startswith('/api/auth/'):
+    if request.url.path.startswith(('/api/auth/','/api/billing/members')):
         return JSONResponse(status_code=422,content={'detail':'Check the account fields. Passwords must be 15–128 characters when creating or changing them.'})
     if request.url.path.startswith('/api/profile'):
         return JSONResponse(status_code=422,content={'detail':'Check the profile fields and try again.'})
@@ -115,6 +117,7 @@ def project(project_id: UUID):
 def create_project(payload: ProjectInput, response: Response):
     values = payload.model_dump()
     with database.connect() as connection:
+        billing.check_capacity(connection, payload.id)
         row = connection.execute("""
             INSERT INTO purchasing_projects(id, name, category, currency, estimated_budget, target_date, description)
             VALUES (%(id)s, %(name)s, %(category)s, %(currency)s, %(estimated_budget)s, %(target_date)s, %(description)s)
@@ -122,7 +125,7 @@ def create_project(payload: ProjectInput, response: Response):
         """, values).fetchone()
         if not row:
             row = connection.execute("SELECT * FROM purchasing_projects WHERE id = %s", (payload.id,)).fetchone()
-            if any(row[key] != value for key, value in values.items()):
+            if not row or any(row[key] != value for key, value in values.items()):
                 raise HTTPException(409, "This save was already completed with different details. Reopen the saved project from the list.")
             response.status_code = 200
     return serialize(row)
@@ -193,6 +196,7 @@ def suppliers(project_id: UUID):
 def add_supplier(project_id: UUID, payload: SupplierInput, response: Response):
     with database.connect() as connection:
         require_project(connection, project_id)
+        billing.check_capacity(connection, payload.id, project_id)
         values = {**payload.model_dump(), "project_id": project_id}
         row = connection.execute("""INSERT INTO project_suppliers(id,project_id,name,location,description)
             VALUES (%(id)s,%(project_id)s,%(name)s,%(location)s,%(description)s)
@@ -686,6 +690,8 @@ def get_ranking(project_id: UUID):
 
 @app.post('/api/projects/{project_id}/rankings/recommendation')
 def generate_ranking_recommendation(project_id: UUID):
+    if billing.demo_enabled():
+        raise HTTPException(403,'External AI recommendations are disabled in this presentation.')
     import cloudflare_ai
     import recommendation
 
@@ -1160,12 +1166,16 @@ def ai_view(criteria,selected,context,token,draft,weights,suggestion):
     import cloudflare_ai
     current=bool(draft and draft['context']==token)
     approved=bool(current and weights and weights['approved'] and weights['method']=='ai' and weights['criteria_revision']==criteria['revision'] and weights['provenance'].get('ai_revision')==draft['revision'])
-    try:cloudflare_ai.settings();configured=True
+    try:
+        if not billing.demo_enabled():
+            cloudflare_ai.settings()
+        configured=True
     except cloudflare_ai.AIConnectionError:configured=False
     return {'criteria':selected,'criteria_revision':criteria['revision'],'context':context,'revision':draft['revision'] if draft else 0,
             'weight_revision':weights['revision'] if weights else 0,'weights':draft['weights'] if current else {c['id']:'0.00' for c in selected},
             'notes':draft['notes'] if current else '', 'suggestion':{'id':str(suggestion['id']),**suggestion['snapshot']} if suggestion else None,
-            'approved':approved,'needs_review':bool(draft and not current),'active_method':weights['method'] if weights else None,'configured':configured}
+            'approved':approved,'needs_review':bool(draft and not current),'active_method':weights['method'] if weights else None,'configured':configured,
+            'simulation':billing.demo_enabled()}
 
 
 
@@ -1214,7 +1224,12 @@ def suggest_ai_weights(project_id:UUID,payload:AISuggestionRequest):
         if payload.criteria_revision!=criteria['revision'] or payload.expected_revision!=(draft['revision'] if draft else 0):
             raise HTTPException(409,'Criteria or the AI draft changed. Reload before requesting suggestions.')
     # The remote call runs outside the transaction: it must not hold project locks for 25 seconds.
-    try:result=ai_weighting.generate_suggestion(context,payload.priorities)
+    try:
+        if billing.demo_enabled():
+            from demo import sample_suggestion
+            result = sample_suggestion(context)
+        else:
+            result = ai_weighting.generate_suggestion(context,payload.priorities)
     except cloudflare_ai.AIConnectionError as error:raise HTTPException(503,str(error)) from None
     with database.connect() as connection:
         _,_,_,latest_token=ai_context(connection,project_id)

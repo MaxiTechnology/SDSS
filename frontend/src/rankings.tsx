@@ -17,7 +17,7 @@ type Recommendation={
  decision:string;
 };
 export function Rankings({projectId}:{projectId:string}){
- const canPrepare=useAuth().user.role!=='approver';
+ const {user}=useAuth(); const canPrepare=user.role!=='approver';
  const [run,setRun]=useState<Run|null>(null),[error,setError]=useState('');
  const [recommendation,setRecommendation]=useState<Recommendation|null>(null);
  const [recommendationError,setRecommendationError]=useState('');
@@ -62,7 +62,7 @@ export function Rankings({projectId}:{projectId:string}){
  </div>
  <div className="table-scroll" role="region" aria-label="Supplier rankings table" tabIndex={0}><table><thead><tr><th>Rank</th><th>Supplier</th><th>TOPSIS score</th></tr></thead><tbody>{run.snapshot.result.rows.map(r=><tr key={r.id}><td>{r.rank}</td><td>{r.name}</td><td>{Number(r.score).toFixed(6)}</td></tr>)}</tbody></table></div>
  <details className="rankings-details"><summary>View Calculation Details</summary><p>Vector normalization, approved weights, cost/benefit ideal values and Euclidean distances. Ranks use unrounded scores; exact calculated ties share a rank.</p><pre style={{overflow:'auto',maxHeight:450}}>{JSON.stringify(run.snapshot,null,2)}</pre></details></>}
- {run&&<>
+ {run&&!user.demo&&<>
  <section className="ai-recommendation" aria-labelledby="ai-recommendation-heading">
   <h3 id="ai-recommendation-heading">AI Recommendation</h3>
   <p className="ai-recommendation-notice">AI recommendations support decision-making. Final supplier selection remains with the authorized decision-maker.</p>

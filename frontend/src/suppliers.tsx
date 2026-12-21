@@ -1,3 +1,4 @@
+import {usePlan,Upgrade} from './billing';
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 
@@ -5,6 +6,7 @@ type Supplier = { id: string; name: string; location: string; description: strin
 const blank = { name: "", location: "", description: "" };
 
 export function Suppliers({ projectId, reference }: { projectId: string; reference: string }) {
+  const plan=usePlan();
   const base = `/api/projects/${projectId}/suppliers`;
   const [rows, setRows] = useState<Supplier[]>([]);
   const [search, setSearch] = useState("");
@@ -80,7 +82,8 @@ export function Suppliers({ projectId, reference }: { projectId: string; referen
   const normalizedSearch = search.trim().toLowerCase();
   const visibleRows = rows.filter(row => row.name.toLowerCase().includes(normalizedSearch));
   return <section className="supplier-page project-suppliers" aria-label="Project suppliers">
-    <div className="card-heading"><div><h2>Project suppliers</h2><p>Project {reference}</p></div><button className="primary" disabled={loading || busy || !!error} onClick={() => open()}>+ Add Supplier</button></div>
+    {plan?.suppliers&&rows.length>=plan.suppliers&&<Upgrade message={plan.name+' allows '+plan.suppliers+' suppliers per project. Saved entries remain available.'}/>}
+    <div className="card-heading"><div><h2>Project suppliers</h2><p>Project {reference}</p></div><button className="primary" disabled={loading || busy || !!error || !!(plan?.suppliers&&rows.length>=plan.suppliers)} onClick={() => open()}>+ Add Supplier</button></div>
     {error && <div className="error" role="alert">{error}<button onClick={() => void load()}>Refresh suppliers</button></div>}
     {notice && <div className="success" role="status">{notice}</div>}
     {loading ? <p role="status">Loading suppliers…</p> : !error && <>

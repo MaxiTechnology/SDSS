@@ -5,7 +5,7 @@ import type {Run} from './rankings';
 type Decision={id:string;ranking_id:string;version:number;stale:boolean;actor:string;created_at:string;snapshot:{action:string;supplier:{name:string;rank:number;score:string}|null;reason:string;revision_reason:string}};
 const labels:Record<string,string>={approve:'Recommended supplier approved',alternative:'Alternative supplier approved',defer:'Purchase deferred'};
 export function FinalDecision({projectId}:{projectId:string}){
- const canApprove=useAuth().user.role!=='officer';
+ const {user}=useAuth(); const canApprove=user.owner||user.role!=='officer';
  const [run,setRun]=useState<Run|null>(null),[history,setHistory]=useState<Decision[]>([]),[loaded,setLoaded]=useState(false),[editing,setEditing]=useState(false);
  const [action,setAction]=useState('approve'),[supplier,setSupplier]=useState(''),[reason,setReason]=useState(''),[revisionReason,setRevisionReason]=useState(''),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [requestId,setRequestId]=useState(()=>crypto.randomUUID());

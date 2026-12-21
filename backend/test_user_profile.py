@@ -112,7 +112,9 @@ def test_profile_persistence_permissions_and_migrations(monkeypatch):
         assert admin.get('/api/profile').status_code == 200
         with connect() as connection:
             database.migrate(connection)
-            assert connection.execute('SELECT max(version) AS version FROM sdss_migrations').fetchone()['version'] == 16
+            assert connection.execute('SELECT version FROM sdss_migrations WHERE version=16').fetchone()['version'] == 16
+            assert connection.execute('SELECT version FROM sdss_migrations WHERE version=17').fetchone()['version'] == 17
+            assert connection.execute('SELECT max(version) AS version FROM sdss_migrations').fetchone()['version'] == 18
             assert connection.execute('SELECT * FROM auth_users WHERE id=%s', (admin_id,)).fetchone() == before_user
             assert connection.execute('SELECT * FROM purchasing_projects WHERE id=%s', (project_id,)).fetchone() == before_project
         with connect() as connection:

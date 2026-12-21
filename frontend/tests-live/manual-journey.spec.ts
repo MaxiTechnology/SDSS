@@ -5,8 +5,10 @@ async function signIn(page:Page){
  await page.goto('/#/');
  await page.getByLabel('Username',{exact:true}).fill('browser-admin');
  await page.getByLabel('Password',{exact:true}).fill(process.env.SDSS_BROWSER_TEST_PASSWORD!);
- await page.getByRole('button',{name:'Sign In',exact:true}).click();
- await expect(page.getByRole('button',{name:'Sign Out',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.getByRole('button',{name:'Account menu',exact:true}).click();
+ await expect(page.getByRole('menuitem',{name:'Sign Out',exact:true})).toBeVisible();
+ await page.keyboard.press('Escape');
 }
 
 test.describe.configure({mode:'serial'});
@@ -246,16 +248,19 @@ test('real account roles: mandatory password changes, server denial and signed a
  await page.screenshot({path:'test-results/live-accounts.png',fullPage:true});
  const replacement=process.env.SDSS_BROWSER_TEST_PASSWORD!+' revised';
  for(const role of ['officer','approver']){
-  await page.getByRole('button',{name:'Sign Out',exact:true}).click();
+  await page.getByRole('button',{name:'Account menu',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Sign Out',exact:true}).click();
   await page.getByLabel('Username',{exact:true}).fill('browser-'+role);
   await page.getByLabel('Password',{exact:true}).fill(process.env.SDSS_BROWSER_TEST_PASSWORD!);
-  await page.getByRole('button',{name:'Sign In',exact:true}).click();
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await expect(page.getByText('Replace your initial password before continuing.',{exact:true})).toBeVisible();
   await page.getByLabel('Current password',{exact:true}).fill(process.env.SDSS_BROWSER_TEST_PASSWORD!);
   await page.getByLabel('New password',{exact:true}).fill(replacement);
   await page.getByLabel('Confirm new password',{exact:true}).fill(replacement);
   await page.getByRole('button',{name:'Change Password',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Sign Out',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Account menu',exact:true}).click();
+ await expect(page.getByRole('menuitem',{name:'Sign Out',exact:true})).toBeVisible();
+ await page.keyboard.press('Escape');
   const session=await (await request.get('/api/auth/session')).json();
   const headers={'Origin':'http://127.0.0.1:5174','X-CSRF-Token':session.csrf_token};
   expect((await request.get('/api/auth/users')).status()).toBe(403);
@@ -274,7 +279,7 @@ test('real account roles: mandatory password changes, server denial and signed a
    await page.getByLabel('I have reviewed the ranking and confirm this purchasing decision.').check();
    await page.getByRole('button',{name:'Confirm Decision',exact:true}).click();
    await expect(page.getByRole('heading',{name:`Recommended supplier approved — version ${process.env.SDSS_BROWSER_AUTH_ONLY?'2':'4'}`,exact:true})).toBeVisible();
-   await expect(page.getByText('Confirmed by Browser approver (browser-approver)',{exact:false})).toBeVisible();
+   await expect(page.locator('dt').filter({hasText:/^Confirmed by$/}).locator('+ dd')).toHaveText('Browser approver (browser-approver)');
    await page.getByRole('button',{name:'View Decision Report',exact:true}).click();
    await pdf(page,'test-results/live-approver-report.pdf');
    expect(await (await request.get(reportApi(manualReportURL))).json()).toEqual(originalReport);
@@ -340,7 +345,7 @@ test('real workspace directories: supplier copies, reusable draft template and s
  await page.getByRole('button',{name:'Download PDF',exact:true}).click();
  await (await download).saveAs('test-results/live-workspace-report.pdf');
  await page.getByRole('button',{name:'Open Saved Report',exact:true}).click();
- await expect(page.getByText('Confirmed by Browser approver (browser-approver)',{exact:false})).toBeVisible();
+ await expect(page.locator('.report-summary-row').filter({hasText:'Confirmed by Browser approver (browser-approver)'})).toBeVisible();
  expect(await (await request.get(reportApi(manualReportURL))).json()).toEqual(original);
  console.log('Workspace supplier copies and draft template applied through real UI; old report unchanged.');
 });

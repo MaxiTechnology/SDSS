@@ -2,6 +2,7 @@
 import json
 import os
 import threading
+from contextvars import ContextVar
 from pathlib import Path
 
 postgres_bin = Path("C:/Program Files/PostgreSQL/18/bin")
@@ -24,6 +25,7 @@ class _PooledConnection(psycopg.Connection):
 
 
 _pool = None
+workspace = ContextVar('workspace', default=None)
 _pool_lock = threading.Lock()
 
 
@@ -70,8 +72,16 @@ def connect():
     pool = _pool
     if pool is not None:
         # Preserve the existing connection API; context exit returns its lease.
-        return pool.getconn()
-    return psycopg.connect(**settings(), connect_timeout=15, row_factory=dict_row)
+        connection = pool.getconn()
+    else:
+        connection = psycopg.connect(**settings(), connect_timeout=15, row_factory=dict_row)
+    if workspace.get():
+        try:
+            connection.execute("SELECT set_config('sdss.workspace', %s, true)", (workspace.get(),))
+        except Exception as error:
+            connection.__exit__(type(error), error, error.__traceback__)
+            raise
+    return connection
 
 
 def migrate(connection):
@@ -323,6 +333,12 @@ def migrate(connection):
 
         if not connection.execute("SELECT 1 FROM sdss_migrations WHERE version = 16").fetchone():
             migration = Path(__file__).with_name('migrations') / '016_profile_photos.sql'
+            connection.execute(migration.read_text(encoding='utf-8'))
+        if not connection.execute("SELECT 1 FROM sdss_migrations WHERE version = 17").fetchone():
+            migration = Path(__file__).with_name('migrations') / '017_subscriptions.sql'
+            connection.execute(migration.read_text(encoding='utf-8'))
+        if not connection.execute("SELECT 1 FROM sdss_migrations WHERE version = 18").fetchone():
+            migration = Path(__file__).with_name('migrations') / '018_team_management.sql'
             connection.execute(migration.read_text(encoding='utf-8'))
 
 if __name__ == "__main__":

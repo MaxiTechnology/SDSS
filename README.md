@@ -1,5 +1,56 @@
 # Supplier Selection Decision Support System (SSDSS)
 
+## SUPPLIER-SMART DSS subscription presentation
+
+### Business workspace team
+
+Sign in as `demo-business` and select [Team Management](http://127.0.0.1:5175/#/team) below **Plans & Billing**. If the presentation was already running when you updated the source, use Ctrl+C in its terminal and resume with the original printed schema name. This rebuilds the interface and applies migration 018 in place.
+
+The owner can invite Procurement Officers and Approvers and appoint team managers. Managers may administer ordinary members. Each active account, including the owner and pending invitations, uses one of ten seats. [See the walkthrough and screenshots](implementation_reports/business_model_monetization/09_PRESENTATION_DEMONSTRATION_GUIDE.md#business-team-management).
+
+### Recover access to an existing presentation
+
+Open [customer sign-in](http://127.0.0.1:5175/#/subscription) or [administrator sign-in](http://127.0.0.1:5175/#/revenue) in a private browser window. Sign out before switching roles in the same window. The four seeded accounts start with the password chosen for this presentation. Each account keeps its own password after recovery. Changing the administrator password leaves the three customer passwords unchanged.
+
+Leave the presentation running. In a **second interactive PowerShell window** at the repository root, run only the line for the account you need.
+
+```powershell
+wsl.exe -d Ubuntu -- bash presentation.sh recover-user demo-business
+wsl.exe -d Ubuntu -- bash presentation.sh recover-user demo-professional
+wsl.exe -d Ubuntu -- bash presentation.sh recover-user demo-free
+wsl.exe -d Ubuntu -- bash presentation.sh recover-user demo-admin
+```
+
+The existing `wsl.exe -d Ubuntu -- bash presentation.sh recover-admin` command still works for the administrator. Check the displayed schema and username. Enter a different private password twice at the hidden prompts. Use 15–128 characters. Never put passwords in command arguments, code or chat.
+
+Recovery ends only that account's sessions and clears its sign-in and password-change counters. Shared IP throttling still applies. Plans, roles, workspace ownership, projects and billing records stay unchanged. No restart is required. The commands accept only the four seeded accounts. They cannot recover ordinary registrations or team members.
+
+If the server is stopped, first resume it with the original printed schema name. The `reset` command creates a separate presentation and cannot recover access to an existing one.
+
+### Create a new presentation
+
+From the repository root in an interactive PowerShell window on the recovered Stage 1 workstation, run
+
+```powershell
+wsl.exe -d Ubuntu -- bash presentation.sh reset
+```
+
+Choose a disposable 15–128 character password at the private prompt. Open [the presentation](http://127.0.0.1:5175/#/pricing). Register a fictional Free customer or sign in as `demo-free`, `demo-professional`, `demo-business` or `demo-admin` using the password you chose. Save the printed schema name. Stop with Ctrl+C. To resume, replace `reset` with that schema name. A new reset creates a separate schema and leaves all previous data intact.
+
+Open **Plans & Billing** to try Free, Professional or Business, simulate a failed or successful checkout, review invoices, change plans or request Enterprise terms. **Revenue & Subscriptions** is administrator-only. No card details, real payments or external AI calls are used in this presentation. Use fictional information and trusted files only. The existing shared installation retains its permissions. Registration and simulated payments are disabled under normal Uvicorn and production startup.
+
+### Portable local setup
+
+Use the repository dependencies below and an isolated PostgreSQL database named `ssdss_ui04_isolated` at 127.0.0.1. Use a non-superuser role with schema creation permission and no BYPASSRLS. Set `DATABASE_URL` privately in the backend shell, preferably with a local password file. Do not point the demonstration at a hosted database. Keep the default local origins.
+
+1. From `backend`, activate the virtual environment and run `python demo.py reset`. Run the printed `python demo.py serve sdss_demo_…` command in the same terminal. This uses port 8000.
+2. From `frontend`, run `npm ci`, `npm run build` and `npx vite preview --host 127.0.0.1 --port 5175 --strictPort`.
+3. Use the presentation link above. For development, the existing Vite server on 5173 also proxies to the API.
+
+For regular installations, back up the database and apply migration 17 with `python database.py` before updating the application. Review [migration and recovery](implementation_reports/business_model_monetization/04_DATABASE_AND_MIGRATIONS.md) first. Do not run older application code against a multi-workspace database.
+
+See the [implementation report](implementation_reports/business_model_monetization/01_IMPLEMENTATION_SUMMARY.md), [live demonstration guide](implementation_reports/business_model_monetization/09_PRESENTATION_DEMONSTRATION_GUIDE.md) and [test results](implementation_reports/business_model_monetization/08_TEST_RESULTS_AND_REGRESSION_REPORT.md). Earlier project notes below describe development milestones and the original shared installation.
+
 Independent deployment preparation is in [deploy/README.md](deploy/README.md): an owner-controlled Render web service, a separate Neon database, HTTPS login and private first-administrator setup. No hosted service has been created; container and public-release checks remain pending.
 
 University project under active development, based on the SDSS Figma prototype. React and TypeScript frontend, Python/FastAPI backend, PostgreSQL hosted on Neon. Use synthetic demonstration data only. The shared workspace requires sign-in with role permissions; do not expose the local development API publicly.

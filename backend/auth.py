@@ -105,6 +105,14 @@ def issue_session(connection,user_id):
     return raw
 
 
+def session_user(connection, row):
+    import billing
+    workspace = str(row['workspace_id'])
+    owner = connection.execute('SELECT owner_id FROM workspaces WHERE id=%s', (workspace,)).fetchone()
+    return {**public_user(row), 'workspace_id': workspace, 'owner': owner['owner_id'] == row['id'],
+            'demo': billing.demo_enabled()}
+
+
 def resolve_session(raw):
     if not raw or not re.fullmatch(r'[a-zA-Z0-9_\-]{40,100}',raw):return None
     now=datetime.now(timezone.utc)
@@ -112,10 +120,11 @@ def resolve_session(raw):
         row=connection.execute('SELECT u.*,s.last_seen,s.expires_at FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id WHERE s.token_hash=%s',(token_hash(raw),)).fetchone()
         if not row or not row['active'] or row['expires_at']<=now or row['last_seen']<now-timedelta(minutes=IDLE_MINUTES):return None
         if row['last_seen']<now-timedelta(minutes=5):connection.execute('UPDATE auth_sessions SET last_seen=%s WHERE token_hash=%s',(now,token_hash(raw)))
-        return public_user(row)
+        return session_user(connection,row)
 
 
 def permitted(role,method,path):
+    if path.startswith('/api/billing/'):return role in ROLES
     if path.startswith('/api/auth/users'):return role=='administrator'
     if method in ('GET','HEAD','OPTIONS'):return role in ROLES
     if path in ('/api/auth/logout','/api/auth/change-password'):return role in ROLES
@@ -126,8 +135,9 @@ def permitted(role,method,path):
 
 
 async def authorize(request:Request):
+    import billing
     path=request.url.path
-    public=path in ('/api/health','/api/auth/session','/api/auth/login','/api/auth/logout')
+    public=path in ('/api/health','/api/auth/session','/api/auth/login','/api/auth/logout','/api/auth/register')
     if public:
         if request.method not in ('GET','HEAD','OPTIONS'):check_origin(request)
         yield
@@ -136,12 +146,18 @@ async def authorize(request:Request):
     user=await run_in_threadpool(resolve_session,raw)
     if not user:raise HTTPException(401,'Your session has ended. Sign in to continue.')
     if user['must_change'] and path!='/api/auth/change-password':raise HTTPException(403,'Change your initial password before continuing.')
-    if not permitted(user['role'],request.method,path):raise HTTPException(403,'Your role does not allow this action.')
+    owner_decision = user['owner'] and request.method=='POST' and path.endswith('/decisions')
+    if not owner_decision and not permitted(user['role'],request.method,path):raise HTTPException(403,'Your role does not allow this action.')
     if request.method not in ('GET','HEAD','OPTIONS'):check_csrf(request,raw)
     request.state.user=user
     marker=_actor.set(user)
-    try:yield
-    finally:_actor.reset(marker)
+    tenant=database.workspace.set(user['workspace_id'])
+    try:
+        await run_in_threadpool(billing.authorize_resource,request,user)
+        yield
+    finally:
+        database.workspace.reset(tenant)
+        _actor.reset(marker)
 
 
 class Login(BaseModel):
@@ -189,7 +205,8 @@ def session(request:Request,response:Response):
     raw=request.cookies.get(cookie_name());user=resolve_session(raw)
     if user:return {'user':user,'csrf_token':csrf_token(raw),'setup_required':False}
     with database.connect() as connection:exists=connection.execute('SELECT 1 FROM auth_users LIMIT 1').fetchone()
-    return {'user':None,'csrf_token':None,'setup_required':not bool(exists)}
+    import billing
+    return {'user':None,'csrf_token':None,'setup_required':not bool(exists),'registration':bool(exists) and billing.demo_enabled()}
 
 
 def login_attempt(payload,ip):
@@ -214,7 +231,7 @@ def login_attempt(payload,ip):
         connection.execute('DELETE FROM auth_login_limits WHERE key=%s',(keys[1],))
         if HASHER.check_needs_rehash(row['password_hash']):connection.execute('UPDATE auth_users SET password_hash=%s WHERE id=%s',(HASHER.hash(payload.password),row['id']))
         token=issue_session(connection,row['id'])
-        return public_user(row),token,200
+        return session_user(connection,row),token,200
 
 
 @router.post('/login')
@@ -238,7 +255,7 @@ def logout(request:Request,response:Response):
 
 @router.get('/users')
 def users():
-    with database.connect() as connection:return {'users':[public_user(r) for r in connection.execute(f'SELECT {USER_COLUMNS} FROM auth_users ORDER BY created_at,id').fetchall()]}
+    with database.connect() as connection:return {'users':[public_user(r) for r in connection.execute(f'SELECT {USER_COLUMNS} FROM auth_users WHERE workspace_id=current_workspace() ORDER BY created_at,id').fetchall()]}
 
 
 @router.post('/users',status_code=201)
@@ -246,7 +263,7 @@ def create_user(payload:NewUser):
     encoded=HASHER.hash(payload.password)
     with database.connect() as connection:
         connection.execute('SELECT pg_advisory_xact_lock(73120402)')
-        old=connection.execute('SELECT * FROM auth_users WHERE id=%s OR username=%s',(payload.id,payload.username)).fetchone()
+        old=connection.execute('SELECT * FROM auth_users WHERE workspace_id=current_workspace() AND (id=%s OR username=%s)',(payload.id,payload.username)).fetchone()
         if old:
             if old['id']==payload.id and old['username']==payload.username and old['display_name']==payload.display_name and old['role']==payload.role and verify_password(old['password_hash'],payload.password):return public_user(old)
             raise HTTPException(409,'This username or account identifier is already in use. Reload the account list.')
@@ -258,7 +275,7 @@ def create_user(payload:NewUser):
 def update_user(user_id:UUID,payload:UpdateUser):
     with database.connect() as connection:
         connection.execute('SELECT pg_advisory_xact_lock(73120402)')
-        old=connection.execute('SELECT * FROM auth_users WHERE id=%s FOR UPDATE',(user_id,)).fetchone()
+        old=connection.execute('SELECT * FROM auth_users WHERE id=%s AND workspace_id=current_workspace() FOR UPDATE',(user_id,)).fetchone()
         if not old:raise HTTPException(404,'Account not found.')
         if old['updated_at']!=payload.expected_updated_at:raise HTTPException(409,'This account changed. Reload before editing it.')
         if old['active'] and old['role']=='administrator' and (not payload.active or payload.role!='administrator'):
@@ -274,7 +291,7 @@ def reset_password(user_id:UUID,payload:ResetPassword):
     if str(user_id)==actor()['id']:raise HTTPException(422,'Use Change Password for your own account.')
     encoded=HASHER.hash(payload.new_password)
     with database.connect() as connection:
-        row=connection.execute(f'UPDATE auth_users SET password_hash=%s,must_change=true,updated_at=clock_timestamp() WHERE id=%s AND updated_at=%s RETURNING {USER_COLUMNS}',(encoded,user_id,payload.expected_updated_at)).fetchone()
+        row=connection.execute(f'UPDATE auth_users SET password_hash=%s,must_change=true,updated_at=clock_timestamp() WHERE id=%s AND workspace_id=current_workspace() AND updated_at=%s RETURNING {USER_COLUMNS}',(encoded,user_id,payload.expected_updated_at)).fetchone()
         if not row:raise HTTPException(409,'This account changed or no longer exists. Reload before resetting its password.')
         connection.execute('DELETE FROM auth_sessions WHERE user_id=%s',(user_id,))
         return public_user(row)
@@ -285,7 +302,7 @@ def change_password(payload:ChangePassword,request:Request,response:Response):
     now=datetime.now(timezone.utc);key=token_hash('password-change:'+actor()['id'])
     status=200;message=''
     with database.connect() as connection:
-        row=connection.execute('SELECT * FROM auth_users WHERE id=%s FOR UPDATE',(actor()['id'],)).fetchone()
+        row=connection.execute('SELECT * FROM auth_users WHERE id=%s AND workspace_id=current_workspace() FOR UPDATE',(actor()['id'],)).fetchone()
         limit=connection.execute('SELECT * FROM auth_login_limits WHERE key=%s',(key,)).fetchone()
         if limit and limit['blocked_until'] and limit['blocked_until']>now:
             status=429;message='Too many password attempts. Wait five minutes and try again.'
@@ -297,14 +314,15 @@ def change_password(payload:ChangePassword,request:Request,response:Response):
         elif payload.current_password==payload.new_password:
             status=422;message='Choose a different new password.'
         else:
-            row=connection.execute(f'UPDATE auth_users SET password_hash=%s,must_change=false,updated_at=clock_timestamp() WHERE id=%s RETURNING {USER_COLUMNS}',(HASHER.hash(payload.new_password),row['id'])).fetchone()
+            row=connection.execute('UPDATE auth_users SET password_hash=%s,must_change=false,updated_at=clock_timestamp() WHERE id=%s RETURNING *',(HASHER.hash(payload.new_password),row['id'])).fetchone()
+            user=session_user(connection,row)
             connection.execute('DELETE FROM auth_login_limits WHERE key=%s',(key,))
             connection.execute('DELETE FROM auth_sessions WHERE user_id=%s',(row['id'],))
             raw=issue_session(connection,row['id'])
     # Commit failed-attempt counters before raising a response exception.
     if status!=200:raise HTTPException(status,message,headers={'Retry-After':'300'} if status==429 else None)
     set_cookie(response,raw)
-    return {'user':public_user(row),'csrf_token':csrf_token(raw),'setup_required':False}
+    return {'user':user,'csrf_token':csrf_token(raw),'setup_required':False}
 
 
 def bootstrap_administrator(name,display_name,secret):

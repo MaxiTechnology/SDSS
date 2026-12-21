@@ -1,7 +1,9 @@
 import {SupplierDirectory,CriteriaLibrary,EvaluationOverview,ReportLibrary} from './workspace';
 import {PageReads,usePagePreload} from './page-reads';
 import {AuthBoundary,useAuth,type User} from './auth';
+import {Billing,billingTitles,PlanContext,Upgrade,useBilling} from './billing';
 import {Accounts} from './accounts';
+import {TeamManagement} from './team';
 import {AccountMenu,ProfilePage} from './profile';
 import {TopNavigation} from './top-navigation';
 import {confirmHeaderNavigation} from './unsaved-changes';
@@ -77,16 +79,20 @@ function App() {
   const [profileError, setProfileError] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileAttempt, setProfileAttempt] = useState(0);
+  const billingView=Object.hasOwn(billingTitles,route);
+  const billing=useBilling(!!user.workspace_id||billingView,route);
+  const plan=billing.data?.subscription;
   const accountView=route==="/accounts";
   const profileView=route==="/profile"||route==="/profile/photo"||route==="/profile/security";
   const workspaceInfo:Record<string,{title:string;subtitle:string}>= {
+    '/team':{title:'Team Management',subtitle:'Invite colleagues and manage access to this workspace.'},
     '/suppliers':{title:'Suppliers',subtitle:'Find and manage supplier entries across purchasing projects.'},
     '/criteria':{title:'Criteria & Weighting',subtitle:'Review project setups and reuse criteria templates with fresh approval.'},
     '/evaluations':{title:'Evaluations',subtitle:'Track evaluation readiness, calculations and next steps across projects.'},
     '/reports':{title:'Reports',subtitle:'Search saved decision versions and download their reports.'},
   };
   const workspaceView=Object.prototype.hasOwnProperty.call(workspaceInfo,route);
-  const navPaths=['/dashboard','/','/suppliers','/criteria','/evaluations','/reports','/accounts'];
+  const navPaths=['/dashboard','/','/suppliers','/criteria','/evaluations','/reports','/accounts','/subscription','/revenue','/team'];
   const [items, setItems] = useState<Project[]>([]);
   const [hasList, setHasList] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -122,7 +128,9 @@ function App() {
   const routeProjectId = detail ? route.split("/")[2] : "";
   const nestedView = supplierView || criteriaView || aiView || ahpView || weightingView || eligibilityView || reportView || decisionView || sensitivityView || rankingsView || matrixView;
   const stage = reportView || decisionView || sensitivityView || rankingsView || matrixView || eligibilityView ? 3 : criteriaView || weightingView || ahpView || aiView ? 2 : supplierView ? 1 : 0;
-  const pageTitle = formView
+  const restricted=plan&&((ahpView&&!plan.features.includes('ahp'))||(aiView&&!plan.features.includes('ai'))||(sensitivityView&&!plan.features.includes('sensitivity')));
+  const full=fresh&&plan?.projects&&billing.data!.usage.projects>=plan.projects;
+  const pageTitle = billingView?billingTitles[route]:formView
     ? detail
       ? reportView ? "Saved Decision Report" : decisionView ? "Final Purchasing Decision" : sensitivityView ? "Sensitivity Analysis" : rankingsView ? "Supplier Rankings" : matrixView ? "Supplier Evaluation Matrix" : eligibilityView ? "Supplier Eligibility Review" : aiView ? "AI Weight Suggestions" : ahpView ? "AHP Weighting" : weightingView ? "Manual Weighting" : criteriaView ? "Evaluation Criteria" : supplierView ? "Add Suppliers" : "Purchasing Project Details"
       : "Create Purchasing Project"
@@ -142,6 +150,7 @@ function App() {
       const categories:Record<string,number>={projects:1,suppliers:2,evaluations:4,reports:5};
       return index===(categories[searchNavigation.category]??-1);
     }
+    if(billingView)return index===(route==="/revenue"?8:7);
     return index===1?(!workspaceView&&!dashboardView&&!accountView&&!profileView):route===navPaths[index];
   }
   function openAccount(value:"header"|"sidebar"|null) {
@@ -180,7 +189,7 @@ function App() {
     setError("");
     if (!keepProject) setProject(null);
     try {
-      if (accountView || workspaceView || profileView) { setNotice(""); return; }
+      if (billingView || accountView || workspaceView || profileView) { setNotice(""); return; }
       if (keepProject) return;
       if (detail) {
         let pending = projectRequests.current.get(routeProjectId);
@@ -275,7 +284,7 @@ function App() {
   const pages = Math.max(1, Math.ceil(visible.length / 6));
   useEffect(()=>{setPage(current=>Math.min(current,pages));},[pages]);
   return (
-    <div className={`layout${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+    <PlanContext.Provider value={plan??null}><div className={`layout${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <aside className="app-sidebar" id="app-sidebar">
         <button type="button" className="brand" aria-label="SSDSS Dashboard" onClick={() => go("/dashboard")}>
           <b aria-hidden="true">SS</b>
@@ -285,15 +294,10 @@ function App() {
         </button>
         <p className="suite">PROCUREMENT SUITE</p>
         <nav className="main-navigation" aria-label="Main navigation">
-          {[
-            "Dashboard",
-            "Purchasing Projects",
-            "Suppliers",
-            "Criteria & Weighting",
-            "Evaluations",
-            "Reports",
-            "User Accounts",
-          ].map((v, i) => (
+          {[0,1,2,3,4,5,7,...(billing.data?.can_manage_team?[9]:[]),...(canManage?[8]:[]),6].map(i => {
+            const v=["Dashboard","Purchasing Projects","Suppliers","Criteria & Weighting",
+              "Evaluations","Reports","User Accounts","Plans & Billing","Revenue & Subscriptions","Team Management"][i];
+            return (
             <button
               aria-current={navigationActive(i)?"page":undefined}
               key={v}
@@ -306,11 +310,11 @@ function App() {
               className={navigationActive(i)?"active":""}
               onClick={() => go(navPaths[i])}
             >
-              <Icon n={14 + i} />
+              {i<7?<Icon n={14+i}/>:<span className="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">{i===9?<><circle cx="9" cy="8" r="3.5"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 5v2"/></>:i===7?<><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h5"/></>:<path d="M3 3v18h18M8 17v-6m5 6V5m5 12V8"/>}</svg></span>}
               <span className="nav-label">{v}</span>
               <span className="nav-tooltip" role="tooltip" id={`nav-tooltip-${i}`}>{i===6&&!canManage ? `${v} — Administrator access only` : v}</span>
             </button>
-          ))}
+          )})}
         </nav>
         <AccountMenu location="sidebar" open={accountMenu} setOpen={openAccount} go={go} collapsed={sidebarCollapsed}/>
       </aside>
@@ -368,10 +372,10 @@ function App() {
               <div>
                 <h1>{pageTitle}</h1>
                 <p className="subtitle">
-                  {profileView?"Manage your personal account information.":workspaceView?workspaceInfo[route].subtitle:accountView?"Manage accounts and permissions for the shared workspace.":dashboardView?"Track saved projects, current approvals and work needing review.":"Manage multi-criteria supplier evaluation projects and decision workflows."}
+                  {billingView?(route==='/revenue'?'Monitor customer activity and simulated subscription revenue.':'Review workspace access, usage and billing.') :profileView?"Manage your personal account information.":workspaceView?workspaceInfo[route].subtitle:accountView?"Manage accounts and permissions for the shared workspace.":dashboardView?"Track saved projects, current approvals and work needing review.":"Manage multi-criteria supplier evaluation projects and decision workflows."}
                 </p>
               </div>
-              {!profileView&&!accountView&&!workspaceView&&<button className="primary" disabled={!canPrepare} onClick={() => go("/new")}>
+              {!billingView&&!profileView&&!accountView&&!workspaceView&&<button className="primary" disabled={!canPrepare} onClick={() => go("/new")}>
                 <Icon n={0} list />
                 Create Project
               </button>}
@@ -391,7 +395,10 @@ function App() {
             </div>
           )}
           {profileError&&<div role="alert" className="error">Profile information could not be loaded: {profileError}<button onClick={()=>setProfileAttempt(value=>value+1)}>Try again</button></div>}
-          {profileView ? profileLoading?<p role="status">Loading profile…</p>:profileError?null:<ProfilePage target={route.split('/')[2]||''}/> : workspaceView ? (route==='/suppliers'?<SupplierDirectory/>:route==='/criteria'?<CriteriaLibrary/>:route==='/evaluations'?<EvaluationOverview/>:<ReportLibrary/>) : accountView ? <Accounts/> : (loading && !nestedView) || (!formView && !hasList && !error) ? (
+          {route==='/team'?<TeamManagement billing={billing}/>:billingView?<Billing key={route} route={route} state={billing}/>:
+          restricted?<Upgrade message={pageTitle+' is available with Professional and Business.'}/>:
+          full?<Upgrade message={'Your '+plan!.name+' project allowance is full. Existing projects remain available.'}/>:
+          profileView ? profileLoading?<p role="status">Loading profile…</p>:profileError?null:<ProfilePage target={route.split('/')[2]||''}/> : workspaceView ? (route==='/suppliers'?<SupplierDirectory/>:route==='/criteria'?<CriteriaLibrary/>:route==='/evaluations'?<EvaluationOverview/>:<ReportLibrary/>) : accountView ? <Accounts/> : (loading && !nestedView) || (!formView && !hasList && !error) ? (
             <p role="status">Loading projects…</p>
           ) : error && !formView ? (<p role="status">Saved project data could not be refreshed. Use Try again above.</p>) : dashboardView ? (
             <Dashboard onRefresh={()=>void load()} projects={items} onFilter={status=>{setStatusFilter(status);setSearch("");setPage(1);go("/");}} onOpen={p=>{setNotice("");go(p.resume_path||`/projects/${p.id}`);}} onReport={p=>go(`/projects/${p.id}/reports/${p.decision_id}`)} />
@@ -683,7 +690,7 @@ function App() {
           )}
         </main>
       </div>
-    </div>
+    </div></PlanContext.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(
