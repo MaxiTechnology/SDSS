@@ -409,7 +409,8 @@ function App() {
           ) : sensitivityView ? (
             <fieldset className="role-view" disabled={!canPrepare}>{!canPrepare&&<p className="info">Read-only review. A Procurement Officer or Administrator prepares these inputs.</p>}<Sensitivity key={routeProjectId} projectId={routeProjectId} /></fieldset>
           ) : rankingsView ? (
-            <Rankings key={routeProjectId} projectId={routeProjectId} />
+            <Rankings key={routeProjectId} projectId={routeProjectId}
+              allowExplanation={!user.demo||(billing.data?.ai_mode==='cloudflare'&&(!plan||plan.features.includes('ai')))} />
           ) : matrixView ? (
             <fieldset className="role-view" disabled={!canPrepare}>{!canPrepare&&<p className="info">Read-only review. A Procurement Officer or Administrator prepares these inputs.</p>}<EvaluationMatrix key={routeProjectId} projectId={routeProjectId} /></fieldset>
           ) : eligibilityView ? (

@@ -32,7 +32,7 @@ test('AI consent, unavailable retry, edits, exact total, approval and reload',as
   await page.setViewportSize({width,height:850});
   const criteria=[{id:'price',name:'Price',unit:'USD',direction:'cost'},{id:'quality',name:'Quality',unit:'points',direction:'benefit'}];
   const context={category:'IT',criteria};
-  const suggestion={id:'s1',provider:'Synthetic provider',model:'test-model',priorities:'Balance cost and quality',summary:'Balance price and quality.',input_context:context,weights:{price:'60.00',quality:'40.00'},rationales:{price:'Control cost',quality:'Maintain quality'}};
+  const suggestion={id:'s1',provider:'Synthetic provider',model:'test-model',priorities:'Balance cost and quality',summary:'Balance price and quality.',input_context:context,weights:{price:'60.00',quality:'40.00'},importance_points:{price:90,quality:60},rationales:{price:'Control cost',quality:'Maintain quality to reduce replacement costs and support reliable purchasing decisions over the whole expected life of the equipment.'}};
   const saved={criteria,criteria_revision:1,context,revision:1,weight_revision:1,weights:suggestion.weights,notes:'Saved notes',suggestion,approved:true,needs_review:false,active_method:'ai',configured:true};
   let writes=0;
   await page.route('**/api/projects**',route=>{
@@ -49,6 +49,8 @@ test('AI consent, unavailable retry, edits, exact total, approval and reload',as
   await expect(methods.getByRole('button')).toHaveCount(2);
   await expect(request.getByRole('button',{name:'Request AI Suggestion'})).toBeDisabled();
   await expect(review.getByLabel('AI review notes')).toHaveValue('Saved notes');
+  await expect(review.getByText('90 points',{exact:true})).toBeVisible();
+  if(width===1440)expect(await review.locator('.table-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   const next=page.getByRole('button',{name:'Continue to Eligibility Review',exact:false});
   await expect(next).toBeEnabled();
   const draft=review.getByRole('button',{name:'Save Draft',exact:true});

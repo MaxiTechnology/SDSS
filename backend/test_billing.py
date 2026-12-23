@@ -189,7 +189,8 @@ def test_demo_admin_recovery_is_scoped_and_revokes_old_sessions(isolated,monkeyp
         recover(replacement,replacement)
 
 
-def test_registration_tenant_boundaries_and_resource_limits(isolated):
+def test_registration_tenant_boundaries_and_resource_limits(isolated,monkeypatch):
+    monkeypatch.setenv('SDSS_AI_MODE','offline')
     client = sign('first',isolated)
     other = sign('second',isolated)
     data = overview(client)
@@ -229,7 +230,7 @@ def test_registration_tenant_boundaries_and_resource_limits(isolated):
     assert client.get(base+'/weights/ahp').status_code==200
     assert client.get(base+'/weights/ai').status_code==200
     result = client.post(base+'/weights/ai/suggest',json=dict(id=str(uuid4()),criteria_revision=1,
-                          expected_revision=0,priorities='Synthetic exercise',consent=True))
+                          expected_revision=0,priorities='Synthetic exercise',consent=True,expected_mode='offline'))
     assert result.json()['suggestion']['provider']=='Offline simulation' and not result.json()['approved']
     assert client.post('/api/projects',json={**project_input,'id':str(uuid4())}).status_code==201
     assert client.post(base+'/suppliers',json=dict(id=str(uuid4()),name='Extra')).status_code==201
@@ -237,6 +238,48 @@ def test_registration_tenant_boundaries_and_resource_limits(isolated):
     assert len(client.get('/api/projects').json())==3 and len(client.get(base+'/suppliers').json())==6
     assert client.get(base+'/rankings').json()['id']==before.json()['id']
     assert client.get(base+'/weights/ahp').status_code==402
+
+
+def test_live_ai_requires_mode_consent_and_workspace_entitlement(demo_schema,monkeypatch):
+    import cloudflare_ai
+    monkeypatch.delenv('SDSS_AI_MODE',raising=False)
+    demo.seed(demo_schema)
+    customer = sign('demo-business',demo_schema,False)
+    free = sign('demo-free',demo_schema,False)
+    pro = sign('demo-professional',demo_schema,False)
+    path = '/api/projects/'+customer.get('/api/projects').json()[0]['id']
+    free_path = '/api/projects/'+free.get('/api/projects').json()[0]['id']
+    suggest = path+'/weights/ai/suggest'
+    explain = '/rankings/recommendation'
+    payload = dict(id=str(uuid4()),criteria_revision=1,expected_revision=0,
+                   priorities='Cost matters most',consent=True,expected_mode='cloudflare')
+    calls = []
+    def unavailable(*args,**kwargs):
+        calls.append(True)
+        raise cloudflare_ai.AIConnectionError('Synthetic timeout. Please retry.')
+    monkeypatch.setattr(cloudflare_ai,'generate',unavailable)
+    monkeypatch.setattr(cloudflare_ai,'settings',lambda:{})
+    assert overview(customer)['ai_mode']=='cloudflare'
+    assert not customer.get(path+'/weights/ai').json()['simulation']
+    assert browser().post(suggest,json=payload).status_code==401
+    assert pro.post(suggest,json=payload).status_code==404
+    assert pro.post(path+explain).status_code==404
+    assert free.post(free_path+explain).status_code==402
+    assert free.post(free_path+'/weights/ai/suggest',json=payload).status_code==402
+    assert customer.post(suggest,json={**payload,'consent':False}).status_code==422
+    assert customer.post(suggest,json={**payload,'expected_mode':'offline'}).status_code==409
+    assert customer.post(suggest,json={**payload,'expected_mode':None}).status_code==409
+    assert calls==[]
+    before = customer.get(path+'/weights/manual').json()
+    assert customer.post(suggest,json=payload).status_code==503
+    assert customer.post(path+explain).status_code==503
+    assert len(calls)==2
+    assert customer.get(path+'/weights/ai').json()['suggestion'] is None
+    assert customer.get(path+'/weights/manual').json()==before
+    monkeypatch.setenv('SDSS_AI_MODE','offline')
+    assert customer.post(suggest,json=payload).status_code==409
+    assert customer.post(path+explain).status_code==403
+    assert len(calls)==2
 
 
 def test_checkout_events_invoices_and_admin_metrics(isolated):

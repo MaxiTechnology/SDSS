@@ -2,6 +2,16 @@
 
 ## SUPPLIER-SMART DSS subscription presentation
 
+### Cloudflare inference in the presentation
+
+AI weighting uses Cloudflare by default. Billing stays simulated. With this workstation's Windows system proxy, run the launcher from the repaired worktree using the existing backend file and the schema printed for the presentation.
+
+```powershell
+wsl.exe -d Ubuntu -- bash presentation.sh --windows-https --cloudflare-file "../SUPPLIER-SELECTION PROJECT/backend/ai.local.json" <existing-schema>
+```
+
+Replace `<existing-schema>` with the original presentation name before running. Omit `--windows-https` on a network with working native Python HTTPS. Omit `--cloudflare-file` for the worktree's own ignored backend file or backend environment variables. Use `bash presentation.sh --offline <existing-schema>` only for an explicitly simulated rehearsal. Never use reset to resume data. [Verification and startup guide](implementation_reports/cloudflare_ai/VERIFICATION.md).
+
 ### Business workspace team
 
 Sign in as `demo-business` and select [Team Management](http://127.0.0.1:5175/#/team) below **Plans & Billing**. If the presentation was already running when you updated the source, use Ctrl+C in its terminal and resume with the original printed schema name. This rebuilds the interface and applies migration 018 in place.
@@ -37,7 +47,7 @@ wsl.exe -d Ubuntu -- bash presentation.sh reset
 
 Choose a disposable 15–128 character password at the private prompt. Open [the presentation](http://127.0.0.1:5175/#/pricing). Register a fictional Free customer or sign in as `demo-free`, `demo-professional`, `demo-business` or `demo-admin` using the password you chose. Save the printed schema name. Stop with Ctrl+C. To resume, replace `reset` with that schema name. A new reset creates a separate schema and leaves all previous data intact.
 
-Open **Plans & Billing** to try Free, Professional or Business, simulate a failed or successful checkout, review invoices, change plans or request Enterprise terms. **Revenue & Subscriptions** is administrator-only. No card details, real payments or external AI calls are used in this presentation. Use fictional information and trusted files only. The existing shared installation retains its permissions. Registration and simulated payments are disabled under normal Uvicorn and production startup.
+Open **Plans & Billing** to try Free, Professional or Business, simulate a failed or successful checkout, review invoices, change plans or request Enterprise terms. **Revenue & Subscriptions** is administrator-only. Checkout collects no card details or funds. Live AI requests consume the configured Cloudflare allowance. Use fictional information and trusted files only. The existing shared installation retains its permissions. Registration and simulated payments are disabled under normal Uvicorn and production startup.
 
 ### Portable local setup
 
@@ -198,7 +208,11 @@ Migration 9 adds AHP drafts, append-only comparison versions, and weighting meth
 New confirmed decisions capture AHP judgments and diagnostics in their snapshot; both report screen and PDF identify the AHP method and show consistency diagnostics. Existing approvals are not retroactively altered. Verification includes consistent ratio weights, an independently solvable inconsistent cyclic matrix, reciprocity, exact totals, two-criterion and 15-criterion cases, unrounded threshold boundaries, invalid inputs, API persistence/retries/conflicts, method switches, history, criteria invalidation, downstream reports and browser failure recovery. Authentication and AI suggestions remain separate work.
 
 
-## Private Cloudflare AI connection (setup only)
+## Private Cloudflare AI connection
+
+In WSL, `python3 backend/configure_ai.py --check` tests the effective settings with a short real model call. To configure a separate local installation use `python3 backend/configure_ai.py --terminal` in an interactive terminal. Both prompts hide input. The utility saves only after successful inference. Use the Windows system proxy from WSL by prefixing the command with `SDSS_AI_TRANSPORT=windows`. The usual Python transport remains the default. If both credential sources exist the backend environment takes precedence over `SDSS_AI_SETTINGS_FILE` or the default ignored file.
+
+The existing desktop dialog remains available on systems where Tkinter can run.
 
 Double-click Connect AI service.cmd in the repository root. Paste the Cloudflare Account ID and Workers AI token directly into the desktop dialog; the token field is masked. Connect and save sends one short connection-test message to Cloudflare, using a maximum of eight generated tokens. No project, supplier, evidence or purchasing data is sent by this test.
 
@@ -215,7 +229,7 @@ Open Use AI Weight Suggestions from saved criteria or manual/AHP weighting. Ente
 
 Cloudflare Workers AI uses @cf/meta/llama-3.3-70b-instruct-fp8-fast. The backend accepts Cloudflare response text or a structured JSON response object, then strictly validates the model result: exact selected IDs, finite 0..100 percentages with at most two decimal places, total exactly 100.00%, nonempty explanations for every criterion, a nonempty summary and no extra schema fields or duplicate keys. Invalid, timed-out, unavailable and quota-limited responses return an actionable error while retaining saved work. No fabricated fallback suggestions or automatic approval are used. Manual and AHP alternatives remain available.
 
-Migration 10 adds immutable AI suggestions, editable drafts, append-only draft/approval versions and the AI weighting source. Network generation runs outside project transactions; context and draft revision are rechecked afterwards. Successful requests are idempotent by request ID. A suggestion request stores an unapproved draft but leaves current approved weights alone. Users can adjust weights, add review notes and explicitly approve at exactly 100%. Editing and saving a currently approved AI draft removes its approval; exploring a new suggestion does not replace older active weights until approval. Switching methods checks the shared weight revision and invalidates affected calculations. Changes to category or criteria make AI context stale. Saved decision reports remain historical snapshots.
+Migration 10 adds immutable AI suggestions, editable drafts, append-only draft/approval versions and the AI weighting source. Network generation runs outside project transactions; context and draft revision are rechecked afterwards. Successful requests are idempotent by request ID. A suggestion request stores an unapproved draft but leaves current approved weights alone. Users can adjust weights, add review notes and explicitly approve at exactly 100%. Saving draft edits or requesting a new suggestion keeps the last approved distribution active until the user explicitly approves its replacement. Cloudflare assigns relative importance points from 0 to 100 independently per criterion. The server records them and converts them to proportional percentages with largest-remainder rounding. The validator rejects invalid totals on percentage inputs, missing IDs, duplicate keys and invalid points. Switching methods checks the shared weight revision and invalidates affected calculations. Changes to category or criteria make AI context stale. Saved decision reports remain historical snapshots.
 
 New confirmed decisions record provider/model, transmitted priorities/context, original weights/explanations, applied weights, review notes and the signed-in reviewer (legacy snapshots retain the demonstration reviewer). Screen and PDF reports distinguish original suggestions from approved values. Secrets stay in the ignored local settings file and are never returned by application APIs. This remains a synthetic-data demonstration; new approvals require a permitted signed-in account.
 

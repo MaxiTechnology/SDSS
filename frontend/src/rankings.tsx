@@ -6,6 +6,7 @@ export type Run={id:string;created_at:string;stale:boolean;snapshot:{method:stri
 type Recommendation={
  ranking_id:string;
  ranking_stale:boolean;
+ provider?:string; model?:string;
  recommendation_type:'supplier'|'tie';
  recommended_supplier:string|null;
  ranking_position:number|null;
@@ -16,7 +17,7 @@ type Recommendation={
  supplier_comparison:string;
  decision:string;
 };
-export function Rankings({projectId}:{projectId:string}){
+export function Rankings({projectId,allowExplanation}:{projectId:string;allowExplanation:boolean}){
  const {user}=useAuth(); const canPrepare=user.role!=='approver';
  const [run,setRun]=useState<Run|null>(null),[error,setError]=useState('');
  const [recommendation,setRecommendation]=useState<Recommendation|null>(null);
@@ -62,13 +63,15 @@ export function Rankings({projectId}:{projectId:string}){
  </div>
  <div className="table-scroll" role="region" aria-label="Supplier rankings table" tabIndex={0}><table><thead><tr><th>Rank</th><th>Supplier</th><th>TOPSIS score</th></tr></thead><tbody>{run.snapshot.result.rows.map(r=><tr key={r.id}><td>{r.rank}</td><td>{r.name}</td><td>{Number(r.score).toFixed(6)}</td></tr>)}</tbody></table></div>
  <details className="rankings-details"><summary>View Calculation Details</summary><p>Vector normalization, approved weights, cost/benefit ideal values and Euclidean distances. Ranks use unrounded scores; exact calculated ties share a rank.</p><pre style={{overflow:'auto',maxHeight:450}}>{JSON.stringify(run.snapshot,null,2)}</pre></details></>}
- {run&&!user.demo&&<>
+ {run&&allowExplanation&&<>
  <section className="ai-recommendation" aria-labelledby="ai-recommendation-heading">
   <h3 id="ai-recommendation-heading">AI Recommendation</h3>
   <p className="ai-recommendation-notice">AI recommendations support decision-making. Final supplier selection remains with the authorized decision-maker.</p>
+ {user.demo&&<p className="supplier-note">Cloudflare receives anonymous criterion references, weights and scenario results when you request an explanation.</p>}
   {recommendationError&&<p role="alert" className="error">{recommendationError}</p>}
   {!recommendation&&<button className="primary" disabled={run.stale||generating} onClick={generateRecommendation}>{generating?'Generating Recommendation...':recommendationError?'Try Again':'Generate AI Recommendation'}</button>}
   {recommendation&&<div className="ai-recommendation-content">
+    {recommendation.provider&&<p className="supplier-note">{recommendation.provider} · {recommendation.model}</p>}
    <section><h4>Recommended Supplier</h4>
     {recommendation.recommendation_type==='tie'?<><p><strong>Tied result:</strong> No single supplier is recommended.</p>{run.snapshot.result.rows.filter(row=>row.rank===1).map(row=><p key={row.id}><strong>{row.name}</strong> — Ranking position: {row.rank}; TOPSIS score: {Number(row.score).toFixed(6)}</p>)}</>:<>
      <p><strong>{run.snapshot.result.rows[0].name}</strong></p>

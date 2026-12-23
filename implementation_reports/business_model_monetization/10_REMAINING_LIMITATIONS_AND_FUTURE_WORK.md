@@ -6,7 +6,7 @@
 2. Resolve and recheck D02 outside UTC and Q02 for root-wide test discovery. Qualify deployment, backups, restore, monitoring, rate limits and connection-pool capacity in a production-like environment.
 3. Select a supported payment processor and use hosted checkout, verified event signatures, reconciliation, refunds, taxes and compliant invoicing. Add a durable renewal and expiration worker, payment failure handling and notification policies. The current text invoices are demonstrations. No merchant is configured.
 4. Version the commercial catalog before selling. Define grandfathering, currency and tax policies. Current MRR uses current plan prices. The demonstration uses fixed monthly USD terms, immediate changes and manual renewals. It has no proration, scheduled billing or trial clock.
-5. Verify the external AI provider separately with approved data handling. The local offline example illustrates workflow only. It cannot infer priorities. No new supplier recommendation model was added.
+5. Review the provider's data handling and usage budget before commercial use. Live inference uses synthetic demonstration data for [verification](../cloudflare_ai/VERIFICATION.md). The optional offline example cannot infer priorities. No new supplier recommendation model was added.
 6. Define enterprise service levels, onboarding and contact handling. No private hosting, custom reporting, integrations or dedicated support are delivered through this module. The inquiry form only saves requests. Optional usage credits and one-time purchases remain disabled.
 7. Validate demand and willingness to pay through customer trials. The academic figures are synthetic and provide no evidence of real conversion or commercial viability.
 

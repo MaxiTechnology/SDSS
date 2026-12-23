@@ -14,7 +14,7 @@ export type Payment = {
   completed_at:string|null; number?:number;
 };
 type Summary = {
-  plans:Plan[]; owner:boolean; can_manage_team:boolean; demo:boolean; subscription:Subscription|null;
+  ai_mode:'cloudflare'|'offline'; plans:Plan[]; owner:boolean; can_manage_team:boolean; demo:boolean; subscription:Subscription|null;
   transactions:Payment[]; members:{id:string;display_name:string;role:string}[];
   usage:{projects:number;largest:number};
 };
@@ -157,7 +157,7 @@ export function Billing({route,state}:{route:string;state:ReturnType<typeof useB
         {(usage.projects>=current.projects!||usage.largest>=current.suppliers!)&&<p>Saved work stays available. You can only add resources below the relevant limit.</p>}
       </article></div>
       <article><h2>Available features</h2><p>{sub.features.map(f=>labels[f]).join(' · ')}</p>
-        {sub.features.includes('ai')&&data.demo&&<p>AI weighting uses a labeled offline example in the local presentation.</p>}
+        {sub.features.includes('ai')&&data.demo&&<p>{data.ai_mode==='offline'?'Offline demo · AI weighting uses equal shares.':'Cloudflare Workers AI · Suggestions require your consent and review.'}</p>}
         {sub.amount>0&&<p>Free allows {free.projects} projects and {free.suppliers} suppliers per project. Returning to Free preserves existing records and pauses team access.</p>}
       </article>
       {data.can_manage_team&&<article><h2>Workspace members</h2>

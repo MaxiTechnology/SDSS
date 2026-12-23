@@ -742,6 +742,10 @@ dialog::backdrop { background:#0006; }
 .ai-weighting .ai-request details {margin-top:16px}
 .ai-weighting .ai-review, .ai-weighting .weighting-continue, .ai-weighting .ai-history {margin-top:24px;padding-top:20px;border-top:1px solid var(--color-border)}
 .ai-weighting .ai-save-actions {margin-top:20px}
+.ai-review td:last-child {white-space:normal;overflow-wrap:anywhere;line-height:1.55;min-width:220px}
+.ai-review td:first-child {white-space:normal;overflow-wrap:anywhere;min-width:145px}
+.ai-review .supplier-note {overflow-wrap:anywhere}
+.ai-review td .supplier-note {background:none;padding:4px 0 0}
 .ai-weighting .weighting-methods button, .ai-weighting .ai-request button, .ai-weighting .ai-save-actions button, .ai-weighting .weighting-continue button {max-width:100%}
 
 .eligibility-page .review-meta {display:block;margin-top:8px;font-size:11px}

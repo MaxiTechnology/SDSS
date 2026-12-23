@@ -199,6 +199,9 @@ if __name__=='__main__':
         print('Start or resume this presentation with: python demo.py serve',schema)
     else:
         import uvicorn
+        if os.getenv('SDSS_AI_MODE','cloudflare') not in ('cloudflare','offline'):
+            raise SystemExit('Choose cloudflare or offline for SDSS_AI_MODE.')
         configure(args.schema or '')
+        print('AI mode:',billing.ai_mode(),flush=True)
         os.environ['SDSS_ALLOWED_ORIGINS']='http://127.0.0.1:5173,http://127.0.0.1:5175,http://127.0.0.1:8000'
         uvicorn.run('app:app',host='127.0.0.1',port=8000,proxy_headers=False,access_log=False)

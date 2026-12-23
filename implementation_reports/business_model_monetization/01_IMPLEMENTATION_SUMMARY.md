@@ -8,7 +8,7 @@ The presentation starts with three fictional customers. One Professional and one
 
 The clean starting branch was `feature/business-model-monetization` at `dde1de4109e4182c80733c1d522254e797b90bdb`. Work is on `feature/business-model-monetization-demo`. No merge, push or deployment was performed. The December 21 independent audit in `../audit_reports/20261221T030321Z/` recorded 72.25/100. The Stage 1 report in `../implementation_reports/STAGE_01_ENVIRONMENT_RECOVERY/20261221T072235Z/` confirmed E01 recovery in Ubuntu WSL. Both paths are relative to the repository root. This work did not repeat the audit or change its score.
 
-The original team retained full role-based access without an artificial paid subscription. New demo customers use one workspace per account group. The presentation confines public registration to the isolated launcher. Existing supplier selection algorithms and the normal AI provider remain unchanged. The demo uses an offline weighting example. Enterprise requests stay in the local database. No support operation, external merchant account or optional product purchase was introduced.
+The original team retained full role-based access without an artificial paid subscription. New demo customers use one workspace per account group. The presentation confines public registration to the isolated launcher. Existing supplier selection algorithms and the normal AI provider remain unchanged. The [AI repair](../cloudflare_ai/VERIFICATION.md) uses Cloudflare by default and retains an explicitly selected offline example. Enterprise requests stay in the local database. No support operation, external merchant account or optional product purchase was introduced.
 
 ## Deliverables
 

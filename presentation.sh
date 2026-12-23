@@ -3,6 +3,21 @@
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")" && pwd)
+# WSL NAT cannot always use a proxy bound to the Windows loopback interface.
+if [[ ${1:-} == --windows-https ]]; then
+  export SDSS_AI_TRANSPORT=windows
+  shift
+fi
+# A file path keeps local credentials out of the worktree and command history.
+case "${1:-}" in
+  --cloudflare-file)
+    [[ $# == 3 && -f $2 && -r $2 ]] || { echo "Pass a readable backend settings file and schema name."; exit 1; }
+    export SDSS_AI_MODE=cloudflare
+    SDSS_AI_SETTINGS_FILE=$(realpath -- "$2")
+    export SDSS_AI_SETTINGS_FILE
+    shift 2 ;;
+  --offline) export SDSS_AI_MODE=offline; shift ;;
+esac
 export R="$HOME/sdss-stage1-20261221T072235Z"
 test -f "$R/helpers/env.sh" || { echo "Stage 1 environment unavailable. See the portable README instructions."; exit 1; }
 export E="$(mktemp -d "$R/presentation.XXXXXXXX")"
@@ -83,6 +98,7 @@ web=$!
 for i in {1..60}; do
   if curl -fsS http://127.0.0.1:5175/api/health >/dev/null 2>&1; then
     echo "Open http://127.0.0.1:5175/#/pricing · Ctrl+C stops the presentation"
+    echo "AI mode: ${SDSS_AI_MODE:-cloudflare} (payments remain simulated)"
     echo "Administrator login: demo-admin at http://127.0.0.1:5175/#/revenue"
     echo "For private password recovery, run bash presentation.sh recover-user USERNAME in another terminal."
     echo "Resume with bash presentation.sh $schema"

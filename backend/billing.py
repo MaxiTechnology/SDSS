@@ -19,6 +19,13 @@ def demo_enabled():
     return bool(demo_schema and not auth.secure_cookie() and not os.getenv('RENDER'))
 
 
+def ai_mode():
+    # Simulated payments do not imply simulated inference.
+    if demo_enabled() and os.getenv('SDSS_AI_MODE') == 'offline':
+        return 'offline'
+    return 'cloudflare'
+
+
 def require_demo():
     if not demo_enabled():
         raise HTTPException(403,'Available only in the isolated local demonstration.')
@@ -173,7 +180,7 @@ def overview():
     with database.connect() as c:
         result = dict(plans=c.execute("SELECT * FROM subscription_plans ORDER BY amount").fetchall(),
                       demo=demo_enabled(), owner=user['owner'], subscription=None, transactions=[], members=[],
-                      can_manage_team=False)
+                      can_manage_team=False, ai_mode=ai_mode())
         if workspace==service.INTERNAL:
             return result
         sub = service.subscription(c,workspace)

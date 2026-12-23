@@ -690,8 +690,8 @@ def get_ranking(project_id: UUID):
 
 @app.post('/api/projects/{project_id}/rankings/recommendation')
 def generate_ranking_recommendation(project_id: UUID):
-    if billing.demo_enabled():
-        raise HTTPException(403,'External AI recommendations are disabled in this presentation.')
+    if billing.ai_mode() == 'offline':
+        raise HTTPException(403,'Ranking explanations require Cloudflare. Restart the presentation in Cloudflare mode.')
     import cloudflare_ai
     import recommendation
 
@@ -798,6 +798,8 @@ def generate_ranking_recommendation(project_id: UUID):
     return {
         'ranking_id': str(row['id']),
         'ranking_stale': False,
+        'provider': 'Cloudflare Workers AI',
+        'model': cloudflare_ai.MODEL,
         'recommendation_type': ai_result.recommendation_type,
         'recommended_supplier': recommended_supplier['name'] if recommended_supplier else None,
         'ranking_position': ranking_position,
@@ -1138,6 +1140,8 @@ class AISuggestionRequest(BaseModel):
     expected_revision: int = Field(ge=0)
     priorities: str = Field(min_length=1,max_length=2000)
     consent: Literal[True]
+    # The client confirms the displayed mode. It cannot choose the provider.
+    expected_mode: Literal['cloudflare','offline'] | None = None
 
     @field_validator('priorities',mode='before')
     @classmethod
@@ -1167,7 +1171,7 @@ def ai_view(criteria,selected,context,token,draft,weights,suggestion):
     current=bool(draft and draft['context']==token)
     approved=bool(current and weights and weights['approved'] and weights['method']=='ai' and weights['criteria_revision']==criteria['revision'] and weights['provenance'].get('ai_revision')==draft['revision'])
     try:
-        if not billing.demo_enabled():
+        if billing.ai_mode() == 'cloudflare':
             cloudflare_ai.settings()
         configured=True
     except cloudflare_ai.AIConnectionError:configured=False
@@ -1175,7 +1179,7 @@ def ai_view(criteria,selected,context,token,draft,weights,suggestion):
             'weight_revision':weights['revision'] if weights else 0,'weights':draft['weights'] if current else {c['id']:'0.00' for c in selected},
             'notes':draft['notes'] if current else '', 'suggestion':{'id':str(suggestion['id']),**suggestion['snapshot']} if suggestion else None,
             'approved':approved,'needs_review':bool(draft and not current),'active_method':weights['method'] if weights else None,'configured':configured,
-            'simulation':billing.demo_enabled()}
+            'simulation':billing.ai_mode() == 'offline'}
 
 
 
@@ -1208,7 +1212,10 @@ def get_ai_weights(project_id:UUID):
 def suggest_ai_weights(project_id:UUID,payload:AISuggestionRequest):
     import ai_weighting,cloudflare_ai
     from psycopg.types.json import Jsonb
-    request=payload.model_dump(mode='json')
+    mode = billing.ai_mode()
+    if (billing.demo_enabled() or payload.expected_mode is not None) and payload.expected_mode != mode:
+        raise HTTPException(409,'AI mode changed. Reload the page and review the data sharing notice before continuing.')
+    request=payload.model_dump(mode='json',exclude_none=True)
     with database.connect() as connection:
         criteria,selected,context,token=ai_context(connection,project_id)
         def existing():
@@ -1225,7 +1232,7 @@ def suggest_ai_weights(project_id:UUID,payload:AISuggestionRequest):
             raise HTTPException(409,'Criteria or the AI draft changed. Reload before requesting suggestions.')
     # The remote call runs outside the transaction: it must not hold project locks for 25 seconds.
     try:
-        if billing.demo_enabled():
+        if mode == 'offline':
             from demo import sample_suggestion
             result = sample_suggestion(context)
         else:
@@ -1273,8 +1280,7 @@ def save_ai_weights(project_id:UUID,payload:AIWeightsSave):
                 ON CONFLICT(project_id) DO UPDATE SET weights=EXCLUDED.weights,criteria_revision=EXCLUDED.criteria_revision,
                 revision=project_weights.revision+1,approved=true,method='ai',provenance=EXCLUDED.provenance,updated_at=clock_timestamp()''',
                 (project_id,Jsonb(values),payload.criteria_revision,Jsonb(snapshot)))
-        elif current['approved']:
-            connection.execute('UPDATE project_weights SET approved=false,revision=revision+1,updated_at=clock_timestamp() WHERE project_id=%s',(project_id,))
+        # An edited draft is independent of the last approved project_weights row.
         record_ai_version(connection,project_id,revision,{'event':'approval' if payload.approved else 'draft','suggestion':suggestion['snapshot'],'weights':values,'notes':notes,'approved':payload.approved})
         touch_project(connection,project_id)
         return ai_state(connection,project_id)
