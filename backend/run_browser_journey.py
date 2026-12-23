@@ -36,15 +36,20 @@ def serve(schema):
     fixture={'calls':0}
     cloudflare_ai.settings=lambda:{'synthetic_browser_fixture':True}
     cloudflare_ai.MODEL='synthetic-browser-fixture'
-    def generate(settings,messages,*,max_tokens):
+    def generate(settings,messages,*,max_tokens,schema):
+        if schema['type']!='object' or set(schema['required'])!={'importance_points','rationales','summary'}:
+            raise RuntimeError('Unexpected AI response contract')
         fixture['calls']+=1
         if fixture['calls']==1:
             raise cloudflare_ai.AIConnectionError('Synthetic provider outage. Your saved work was kept. Try again.')
         incoming=json.loads(messages[-1]['content'])
         ids={c['id'] for c in incoming['context']['criteria']}
-        weights={'price':'40.00','quality':'30.00','delivery':'15.00','reliability':'10.00','warranty':'5.00'}
-        if ids!=set(weights):raise RuntimeError('Unexpected synthetic AI test criteria')
-        return json.dumps({'weights':weights,'rationales':{cid:'Synthetic rationale for '+cid for cid in weights},'summary':'Synthetic advisory suggestion for browser verification.'})
+        points={'price':80,'quality':60,'delivery':30,'reliability':20,'warranty':10}
+        for key in ('rationales','importance_points'):
+            if set(schema['properties'][key]['required'])!=ids:
+                raise RuntimeError('Schema must cover every selected criterion')
+        if ids!=set(points):raise RuntimeError('Unexpected synthetic AI test criteria')
+        return json.dumps({'importance_points':points,'rationales':{cid:'Synthetic rationale for '+cid for cid in points},'summary':'Synthetic advisory suggestion for browser verification.'})
     cloudflare_ai.generate=generate
     from app import app
     @app.get('/api/test-isolation')
