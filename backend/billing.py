@@ -10,25 +10,30 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 import auth
 import database
 import subscriptions as service
+import hosted
 
 router = APIRouter()
 demo_schema = None
 
 
-def demo_enabled():
+def registration_enabled():
     return bool(demo_schema and not auth.secure_cookie() and not os.getenv('RENDER'))
+
+
+def demo_enabled():
+    return registration_enabled() or hosted.enabled
 
 
 def ai_mode():
     # Simulated payments do not imply simulated inference.
-    if demo_enabled() and os.getenv('SDSS_AI_MODE') == 'offline':
+    if registration_enabled() and os.getenv('SDSS_AI_MODE') == 'offline':
         return 'offline'
     return 'cloudflare'
 
 
 def require_demo():
     if not demo_enabled():
-        raise HTTPException(403,'Available only in the isolated local demonstration.')
+        raise HTTPException(403,'Available only in an authorized demonstration.')
 
 
 def require_owner():
@@ -153,7 +158,8 @@ def create_customer(c, data):
 
 @router.post('/api/auth/register',status_code=201)
 def register(data: Registration, request: Request, response: Response):
-    require_demo()
+    if not registration_enabled():
+        raise HTTPException(403,"Public workspace registration is disabled.")
     if auth.resolve_session(request.cookies.get(auth.cookie_name())):
         raise HTTPException(409,'Sign out before creating a workspace.')
     with database.connect() as c:

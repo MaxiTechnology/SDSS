@@ -10,6 +10,9 @@ services:
     healthCheckPath: /api/health
     autoDeployTrigger: 'off'
     envVars:
+      # Keep off until a dedicated academic database and backend secrets are ready.
+      - key: SDSS_HOSTED_DEMO
+        value: 'off'
       - key: DATABASE_URL
         sync: false
       - key: SDSS_ALLOWED_ORIGINS

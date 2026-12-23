@@ -272,6 +272,8 @@ def test_live_ai_requires_mode_consent_and_workspace_entitlement(demo_schema,mon
     assert calls==[]
     before = customer.get(path+'/weights/manual').json()
     assert customer.post(suggest,json=payload).status_code==503
+    assert customer.post(path+explain).status_code==422
+    customer.headers['X-SDSS-AI-Consent']='cloudflare'
     assert customer.post(path+explain).status_code==503
     assert len(calls)==2
     assert customer.get(path+'/weights/ai').json()['suggestion'] is None

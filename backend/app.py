@@ -689,7 +689,9 @@ def get_ranking(project_id: UUID):
 
 
 @app.post('/api/projects/{project_id}/rankings/recommendation')
-def generate_ranking_recommendation(project_id: UUID):
+def generate_ranking_recommendation(project_id: UUID, request: Request):
+    if request.headers.get('x-sdss-ai-consent') != 'cloudflare':
+        raise HTTPException(422,'Confirm sharing anonymized ranking data with Cloudflare.')
     if billing.ai_mode() == 'offline':
         raise HTTPException(403,'Ranking explanations require Cloudflare. Restart the presentation in Cloudflare mode.')
     import cloudflare_ai
@@ -724,6 +726,7 @@ def generate_ranking_recommendation(project_id: UUID):
         sensitivity_scenarios = [scenario['snapshot'] for scenario in scenario_rows]
 
     try:
+        billing.hosted.reserve_ai()
         ai_result, context_data = recommendation.generate_recommendation(
             project,
             snapshot,
@@ -1236,6 +1239,7 @@ def suggest_ai_weights(project_id:UUID,payload:AISuggestionRequest):
             from demo import sample_suggestion
             result = sample_suggestion(context)
         else:
+            billing.hosted.reserve_ai()
             result = ai_weighting.generate_suggestion(context,payload.priorities)
     except cloudflare_ai.AIConnectionError as error:raise HTTPException(503,str(error)) from None
     with database.connect() as connection:

@@ -49,7 +49,7 @@ export function Rankings({projectId,allowExplanation}:{projectId:string;allowExp
   const version=requestVersion.current;
   setGenerating(true);setRecommendationError('');setRecommendation(null);
   try{
-   const result=await api<Recommendation>(`/api/projects/${projectId}/rankings/recommendation`,{method:'POST',signal:AbortSignal.timeout(45000)});
+   const result=await api<Recommendation>(`/api/projects/${projectId}/rankings/recommendation`,{method:'POST',headers:{'X-SDSS-AI-Consent':'cloudflare'},signal:AbortSignal.timeout(45000)});
    if(version!==requestVersion.current)return;
    if(result.ranking_id!==run.id||result.ranking_stale){cache.delete(projectId);setRun({...run,stale:true});setRecommendationError('The ranking changed. Recalculate rankings before generating a new recommendation.');}
    else{cache.set(projectId,result);setRecommendation(result);}
@@ -67,7 +67,7 @@ export function Rankings({projectId,allowExplanation}:{projectId:string;allowExp
  <section className="ai-recommendation" aria-labelledby="ai-recommendation-heading">
   <h3 id="ai-recommendation-heading">AI Recommendation</h3>
   <p className="ai-recommendation-notice">AI recommendations support decision-making. Final supplier selection remains with the authorized decision-maker.</p>
- {user.demo&&<p className="supplier-note">Cloudflare receives anonymous criterion references, weights and scenario results when you request an explanation.</p>}
+ <p className="supplier-note">By requesting or retrying this explanation, you agree to send anonymized criterion references, weights and scenario results to Cloudflare.</p>
   {recommendationError&&<p role="alert" className="error">{recommendationError}</p>}
   {!recommendation&&<button className="primary" disabled={run.stale||generating} onClick={generateRecommendation}>{generating?'Generating Recommendation...':recommendationError?'Try Again':'Generate AI Recommendation'}</button>}
   {recommendation&&<div className="ai-recommendation-content">

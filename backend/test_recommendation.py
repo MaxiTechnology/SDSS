@@ -331,6 +331,8 @@ def test_recommendation_endpoint_uses_saved_ranking_and_handles_failures(monkeyp
 
     client = TestClient(application.app)
     url = f"/api/projects/{project_id}/rankings/recommendation"
+    assert client.post(url).status_code == 422
+    client.headers['X-SDSS-AI-Consent']='cloudflare'
     for _ in range(2):
         result = client.post(url)
         assert result.status_code == 200

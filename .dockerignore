@@ -21,3 +21,9 @@ docs
 backend/test_*.py
 backend/conftest.py
 backend/run_browser_journey.py
+
+# Local rehearsal, reset and browser-test entry points do not ship.
+backend/demo.py
+backend/run_*_journey.py
+implementation_reports
+audit_reports

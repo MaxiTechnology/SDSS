@@ -110,7 +110,7 @@ def session_user(connection, row):
     workspace = str(row['workspace_id'])
     owner = connection.execute('SELECT owner_id FROM workspaces WHERE id=%s', (workspace,)).fetchone()
     return {**public_user(row), 'workspace_id': workspace, 'owner': owner['owner_id'] == row['id'],
-            'demo': billing.demo_enabled()}
+            'demo': billing.demo_enabled(), 'registration': billing.registration_enabled()}
 
 
 def resolve_session(raw):
@@ -154,6 +154,8 @@ async def authorize(request:Request):
     tenant=database.workspace.set(user['workspace_id'])
     try:
         await run_in_threadpool(billing.authorize_resource,request,user)
+        if billing.hosted.enabled and request.method not in ('GET','HEAD','OPTIONS'):
+            await run_in_threadpool(billing.hosted.reserve, [('writes:'+user['workspace_id'],120,60)])
         yield
     finally:
         database.workspace.reset(tenant)
@@ -206,7 +208,7 @@ def session(request:Request,response:Response):
     if user:return {'user':user,'csrf_token':csrf_token(raw),'setup_required':False}
     with database.connect() as connection:exists=connection.execute('SELECT 1 FROM auth_users LIMIT 1').fetchone()
     import billing
-    return {'user':None,'csrf_token':None,'setup_required':not bool(exists),'registration':bool(exists) and billing.demo_enabled()}
+    return {'user':None,'csrf_token':None,'setup_required':not bool(exists),'registration':bool(exists) and billing.registration_enabled()}
 
 
 def login_attempt(payload,ip):
