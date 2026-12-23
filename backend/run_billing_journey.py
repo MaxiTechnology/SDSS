@@ -37,22 +37,26 @@ def server(command,cwd,port,environment):
 def run():
     if os.getenv('SDSS_RUN_BROWSER_DATABASE_TESTS')!='1':
         raise SystemExit('Explicit isolated browser opt-in required.')
-    for port in (8000,5175):
+    for port in (8002,5176):
         with socket.socket() as probe:
             probe.bind(('127.0.0.1',port))
     backend = Path(__file__).resolve().parent
     frontend = backend.parent/'frontend'
     environment = os.environ.copy()
+    browser_env = {key:value for key,value in os.environ.items()
+                   if not key.startswith(('CLOUDFLARE_','SDSS_','DATABASE_','PG'))}
+    environment['SDSS_JOURNEY_PORTS']='1'
+    browser_env['SDSS_JOURNEY_PORTS']='1'
     schema = 'sdss_demo_'+uuid4().hex
     demo.configure(schema,True)
     secret = secrets.token_urlsafe(32)
     demo.seed(secret)
     api = [sys.executable,'demo.py','serve',schema]
-    vite = ['node','node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','5175','--strictPort']
+    vite = ['node','node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','5176','--strictPort']
     for flags in ([],['--resume']):
-        with server(api,backend,8000,environment), server(vite,frontend,5175,environment):
+        with server(api,backend,8002,environment), server(vite,frontend,5176,browser_env):
             subprocess.run(['node','billing-journey.mjs',*flags],cwd=frontend,timeout=140,check=True,
-                           env={**environment,'SDSS_BROWSER_TEST_PASSWORD':secret})
+                           env={**browser_env,'SDSS_BROWSER_TEST_PASSWORD':secret})
     print('Billing browser journey and post-restart verification passed.')
 
 

@@ -2,10 +2,10 @@
 import {chromium,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import {verifyTeam} from './team-journey.mjs';
-const base='http://127.0.0.1:5175';
+const base='http://127.0.0.1:5176';
 const secret=process.env.SDSS_BROWSER_TEST_PASSWORD;
 if(!secret)throw Error('Use the isolated billing runner.');
-const browser=await chromium.launch({channel:'chrome'});
+const browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'});
 try{
   const page=await browser.newPage({baseURL:base,viewport:{width:1440,height:1000}});
   const button=name=>page.getByRole('button',{name,exact:true});

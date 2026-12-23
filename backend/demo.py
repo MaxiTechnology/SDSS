@@ -203,5 +203,10 @@ if __name__=='__main__':
             raise SystemExit('Choose cloudflare or offline for SDSS_AI_MODE.')
         configure(args.schema or '')
         print('AI mode:',billing.ai_mode(),flush=True)
-        os.environ['SDSS_ALLOWED_ORIGINS']='http://127.0.0.1:5173,http://127.0.0.1:5175,http://127.0.0.1:8000'
-        uvicorn.run('app:app',host='127.0.0.1',port=8000,proxy_headers=False,access_log=False)
+        journey = os.getenv('SDSS_RUN_BROWSER_DATABASE_TESTS')=='1' and os.getenv('SDSS_JOURNEY_PORTS')=='1'
+        port = 8002 if journey else 8000
+        if journey:
+            os.environ['SDSS_ALLOWED_ORIGINS']='http://127.0.0.1:5176,http://127.0.0.1:8002'
+        else:
+            os.environ['SDSS_ALLOWED_ORIGINS']='http://127.0.0.1:5173,http://127.0.0.1:5175,http://127.0.0.1:8000'
+        uvicorn.run('app:app',host='127.0.0.1',port=port,proxy_headers=False,access_log=False)

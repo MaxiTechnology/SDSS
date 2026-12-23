@@ -3,7 +3,7 @@ import {chromium,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 
-const base='http://127.0.0.1:5175';
+const base='http://127.0.0.1:5176';
 const secret=process.env.SDSS_BROWSER_TEST_PASSWORD;
 if(!secret)throw Error('Use the isolated live AI runner.');
 const scenarios=[
@@ -14,7 +14,7 @@ const scenarios=[
 const folder='test-results/live-ai';
 const model='@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const ids=['price','quality','reliability','delivery','warranty'];
-const browser=await chromium.launch({channel:'chrome'});
+const browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'});
 let step='sign in';
 try{
   const page=await browser.newPage({baseURL:base,viewport:{width:1440,height:1000}});
