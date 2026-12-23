@@ -1,18 +1,31 @@
 # Supplier Selection Decision Support System (SSDSS)
 
-For invited academic SaaS hosting, see [secure hosted demonstration setup](deploy/ACADEMIC.md). Hosted access is disabled by default. It requires separate TLS storage and privately provisioned users. Only payments are simulated in hosted mode.
+SUPPLIER-SMART DSS supports purchasing teams from evaluation criteria to a signed supplier decision. The React and TypeScript interface uses Vite. FastAPI and psycopg keep projects, access controls, subscriptions, approvals and report snapshots in PostgreSQL. The verified Linux stack uses Node 24, Python 3.14 and PostgreSQL 18. ReportLab renders reports. Uploaded PDF evidence is checked in a separate resource-limited pypdf process.
+
+## Resume the existing Windows and Ubuntu WSL presentation
+
+Use this repository's main checkout for development. On the prepared workstation, double-click **Start SSDSS.cmd** in its root. The equivalent PowerShell command from the same directory is
+
+~~~powershell
+wsl.exe -d Ubuntu -- bash presentation.sh resume
+~~~
+
+Keep the terminal open. Wait for the ready message, then open [sign in](http://127.0.0.1:5175/#/subscription), [plans](http://127.0.0.1:5175/#/pricing), [Business team](http://127.0.0.1:5175/#/team) or [administrator revenue](http://127.0.0.1:5175/#/revenue). The [API health check](http://127.0.0.1:8000/api/health) is available on loopback. Press **Ctrl+C** in that terminal to stop the API, preview and only the database instance started by the launcher. Wait for shutdown before closing the terminal. An already-running cluster stays up.
+
+This is a resume operation. The private file ~/.config/ssdss/presentation-schema in Ubuntu selects an existing marked presentation. A missing or malformed selector stops startup. To recover a missing selector use the schema from the verified private recovery record, never the newest temporary directory. An explicit existing schema may also be passed in place of resume. Never use reset to resume an existing presentation.
+
+The prepared Stage 1 runtime supplies the private loopback connection guard, PostgreSQL, Node, Python and offline packages. The launcher installs locked backend packages into an isolated Ubuntu user environment. Supplemental wheels go in ~/.local/share/ssdss/wheels. Use the existing ignored backend/ai.local.json or the private backend environment variables CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN. Native Python HTTPS is the default. For networks that specifically require the Windows proxy, use bash presentation.sh --windows-https resume from WSL. Only bash presentation.sh --offline resume requests a visibly simulated weighting rehearsal. Never copy secrets to another checkout, a frontend variable or a public report.
+
+## Evaluation, plans and hosting
+
+1. Create a project and add at least two suppliers. Configure scoring criteria and mandatory eligibility checks. Only eligible suppliers proceed to ranking.
+2. Enter manual percentages, review AHP pairwise consistency, or consent to share priorities and selected criteria for genuine Cloudflare suggestions. Inspect the rationale for each criterion. Edit and explicitly approve a distribution totaling 100.00%. Drafts do not replace approved weights.
+3. Populate the matrix, run deterministic TOPSIS and review supplier positions. Request an optional AI explanation with separate consent. Compare sensitivity scenarios and confirm a final decision under the appropriate role. Reopen saved versions and download permitted reports.
+4. Free supports two projects and five suppliers per project. Professional adds advanced tools at a simulated USD 15 per month with 20 projects and 50 suppliers per project. Business adds role-based teams of up to ten seats for a simulated USD 49 per month with configurable fair-use caps. Enterprise starts at USD 1,500 per year by inquiry. Prices and limits are authoritative on the backend. Payments, revenue and invoices are simulated. No real card or funds are collected.
+
+For invitation-only hosting and reproducible test commands see [the academic guide](deploy/ACADEMIC.md). SDSS_HOSTED_DEMO defaults to off. Only academic-v1 with separate initialized TLS storage, exact HTTPS origins and valid backend settings enables the controlled hosted workflow. Public registration remains disabled there. Linux HTTPS verification is separate from pending Docker and Render acceptance.
 
 ## SUPPLIER-SMART DSS subscription presentation
-
-### Cloudflare inference in the presentation
-
-AI weighting uses Cloudflare by default. Billing stays simulated. With this workstation's Windows system proxy, run the launcher from the repaired worktree using the existing backend file and the schema printed for the presentation.
-
-```powershell
-wsl.exe -d Ubuntu -- bash presentation.sh --windows-https --cloudflare-file "../SUPPLIER-SELECTION PROJECT/backend/ai.local.json" <existing-schema>
-```
-
-Replace `<existing-schema>` with the original presentation name before running. Omit `--windows-https` on a network with working native Python HTTPS. Omit `--cloudflare-file` for the worktree's own ignored backend file or backend environment variables. Use `bash presentation.sh --offline <existing-schema>` only for an explicitly simulated rehearsal. Never use reset to resume data. [Clean verification and deployment guide](deploy/ACADEMIC.md).
 
 ### Business workspace team
 
@@ -37,9 +50,9 @@ The existing `wsl.exe -d Ubuntu -- bash presentation.sh recover-admin` command s
 
 Recovery ends only that account's sessions and clears its sign-in and password-change counters. Shared IP throttling still applies. Plans, roles, workspace ownership, projects and billing records stay unchanged. No restart is required. The commands accept only the four seeded accounts. They cannot recover ordinary registrations or team members.
 
-If the server is stopped, first resume it with the original printed schema name. The `reset` command creates a separate presentation and cannot recover access to an existing one.
+If the server is stopped, first run the resume launcher above. The `reset` command creates a separate presentation and cannot recover access to an existing one.
 
-### Create a new presentation
+### Optional separate synthetic rehearsal only
 
 From the repository root in an interactive PowerShell window on the recovered Stage 1 workstation, run
 
@@ -49,7 +62,7 @@ wsl.exe -d Ubuntu -- bash presentation.sh reset
 
 Choose a disposable 15–128 character password at the private prompt. Open [the presentation](http://127.0.0.1:5175/#/pricing). Register a fictional Free customer or sign in as `demo-free`, `demo-professional`, `demo-business` or `demo-admin` using the password you chose. Save the printed schema name. Stop with Ctrl+C. To resume, replace `reset` with that schema name. A new reset creates a separate schema and leaves all previous data intact.
 
-Open **Plans & Billing** to try Free, Professional or Business, simulate a failed or successful checkout, review invoices, change plans or request Enterprise terms. **Revenue & Subscriptions** is administrator-only. Checkout collects no card details or funds. Live AI requests consume the configured Cloudflare allowance. Use fictional information and trusted files only. The existing shared installation retains its permissions. Registration and simulated payments are disabled under normal Uvicorn and production startup.
+Open **Plans & Billing** to try Free, Professional or Business, simulate a failed or successful checkout, review invoices, change plans or request Enterprise terms. **Revenue & Subscriptions** is administrator-only. Checkout collects no card details or funds. Live AI requests consume the configured Cloudflare allowance. Use fictional information and trusted files only. The existing shared installation retains its permissions. The ordinary internal service disables registration and simulated checkout. The explicit hosted academic mode allows private customers to simulate checkout.
 
 ### Portable local setup
 
@@ -59,13 +72,13 @@ Use the repository dependencies below and an isolated PostgreSQL database named 
 2. From `frontend`, run `npm ci`, `npm run build` and `npx vite preview --host 127.0.0.1 --port 5175 --strictPort`.
 3. Use the presentation link above. For development, the existing Vite server on 5173 also proxies to the API.
 
-For regular installations, back up the database and apply migration 17 with `python database.py` before updating the application. Review [migration and recovery](implementation_reports/business_model_monetization/04_DATABASE_AND_MIGRATIONS.md) first. Do not run older application code against a multi-workspace database.
+For regular installations, back up the database and apply all reviewed migrations through 018 with `python database.py` before updating the application. Review [migration and recovery](implementation_reports/business_model_monetization/04_DATABASE_AND_MIGRATIONS.md) first. Do not run older application code against a multi-workspace database.
 
 See the [implementation report](implementation_reports/business_model_monetization/01_IMPLEMENTATION_SUMMARY.md), [live demonstration guide](implementation_reports/business_model_monetization/09_PRESENTATION_DEMONSTRATION_GUIDE.md) and [test results](implementation_reports/business_model_monetization/08_TEST_RESULTS_AND_REGRESSION_REPORT.md). Earlier project notes below describe development milestones and the original shared installation.
 
 Independent deployment preparation is in [deploy/README.md](deploy/README.md): an owner-controlled Render web service, a separate Neon database, HTTPS login and private first-administrator setup. No hosted service has been created; container and public-release checks remain pending.
 
-University project under active development, based on the SDSS Figma prototype. React and TypeScript frontend, Python/FastAPI backend, PostgreSQL hosted on Neon. Use synthetic demonstration data only. The shared workspace requires sign-in with role permissions; do not expose the local development API publicly.
+University project under active development, based on the SDSS Figma prototype. React and TypeScript frontend, Python/FastAPI backend, PostgreSQL locally or on a separately configured host. Use synthetic demonstration data only. The shared workspace requires sign-in with role permissions; do not expose the local development API publicly.
 
 ## Current implementation
 
@@ -76,7 +89,7 @@ University project under active development, based on the SDSS Figma prototype. 
 - Detect stale edits from another window and preserve unsaved entries instead of overwriting newer changes.
 - Validate entries and retain form values when saving fails. Retrying the same save does not create a duplicate.
 
-Add, edit and remove suppliers within a saved project, with required names and optional location/description. Records persist in Neon; failed saves keep entries, stale updates are rejected, and discarding unsaved changes requires confirmation. The API requires at least two saved suppliers for readiness.
+Add, edit and remove suppliers within a saved project, with required names and optional location/description. Records persist in PostgreSQL. failed saves keep entries, stale updates are rejected, and discarding unsaved changes requires confirmation. The API requires at least two saved suppliers for readiness.
 
 Choose and configure scoring criteria after saving at least two suppliers. Five defaults are provided; custom criteria support units, higher/lower preferences and optional ranges. At least two criteria must be selected, with a maximum of 20. Separate mandatory requirements and an optional maximum price can be saved. Criteria persist with revision checks to protect newer edits and retain entries on failed saves.
 
@@ -100,7 +113,7 @@ New reviews record the signed-in reviewer and timestamp. Historical Demo User re
 
 Database setup utilities only verify and save the connection. The separate migration command creates application tables. Existing data is preserved.
 
-## Start
+## Optional internal development servers on another machine
 
 Open two PowerShell windows in this folder.
 
@@ -116,9 +129,11 @@ cd frontend
 npm.cmd run dev
 ```
 
-Open http://127.0.0.1:5173. Stop each service with Ctrl+C. The database is hosted in the cloud; the application still runs on your computer.
+Open http://127.0.0.1:5173. Stop each service with Ctrl+C. These commands run the internal installation against its configured database.
 
 ## Verification
+
+Use only a separate disposable test database. Set both DATABASE_URL and SDSS_PROFILE_TEST_DATABASE_URL privately to the isolated test instance before enabling database tests. Never run these commands against the working presentation. See [the full test sequence](deploy/ACADEMIC.md#reproducible-verification) for the five integrated journeys and separate live AI opt-in.
 
 Inside `frontend`:
 ```powershell
@@ -138,7 +153,7 @@ $env:SDSS_RUN_DATABASE_TESTS='1'
 ```
 The integration test creates a uniquely named test schema and removes only that schema afterwards. It verifies migration repetition, storage, retrieval, validation, duplicate-save handling, updates, safe update retries and stale-edit protection, project isolation, supplier persistence and the two-supplier readiness gate, criteria persistence, revision conflicts and configuration validation. The database role must have schema creation permission.
 
-Tested runtime: Node 26.13.0, npm 11.20.0, Python 3.15.2 on Windows. Dependency lock files record resolved package versions. On Windows database access uses the installed PostgreSQL 18 client library under `C:/Program Files/PostgreSQL/18/bin` when available.
+Earlier Windows test environment used Node 26.13.0, npm 11.20.0, Python 3.15.2 on Windows. Dependency lock files record resolved package versions. On Windows database access uses the installed PostgreSQL 18 client library under `C:/Program Files/PostgreSQL/18/bin` when available.
 
 ## Secrets and review workflow
 
@@ -290,7 +305,7 @@ Dashboard and Purchasing Projects remain reachable in the phone navigation. Wide
 Earlier complete regression checkpoint (2026-11-18): 67 backend tests passed with all opt-in cloud integrations enabled, and 20 browser tests passed. The cloud suite uses isolated schemas and synthetic AI responses; browser page tests mock APIs. See docs/release-1-checklist.md and docs/manual-workflow-verification.md for scope, user acceptance and outstanding release work.
 
 
-## Opt-in browser journey against cloud storage
+## Opt-in browser journey against isolated PostgreSQL storage
 
 From the repository root in PowerShell, run:
 
@@ -313,7 +328,7 @@ On 2026-11-19, all three real-browser/cloud journeys passed (manual, AHP, AI wor
 
 Administrator, Procurement Officer and Approver roles are enforced by the backend. New reviews and decisions record the account identity; existing projects and historical Demo User reports are preserved. The first administrator is created privately with `Create administrator.cmd`, with no default credentials. See [login setup and permissions](docs/login-and-permissions.md). The browser/cloud runner now includes a fourth journey covering real account creation, mandatory password changes, role denials and an Approver-confirmed decision.
 
-For a focused account-permission rerun, append `--accounts` to the browser-runner command. It executes the manual setup journey followed by the account/Approver journey, in a new isolated schema; the default command still runs all four journeys. Page-test artifacts and live-test artifacts use separate folders so one runner cannot erase another runner's trace files.
+For a focused account-permission rerun, append `--accounts` to the browser-runner command. It executes the manual setup journey followed by the account/Approver journey, in a new isolated schema; the default command runs all five journeys. Page-test artifacts and live-test artifacts use separate folders so one runner cannot erase another runner's trace files.
 
 Login checkpoint (2026-11-19): 69 backend checks passed; 26 browser page checks and the new account-screen check passed. Signed-in manual/AHP/AI journeys and a focused manual/account rerun passed. Combined-run details and cleanup are recorded in docs/manual-workflow-verification.md. The local database migration preserved existing procurement records; first Administrator creation uses the private local setup tool. The user subsequently completed setup and role acceptance.
 

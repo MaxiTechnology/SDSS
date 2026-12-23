@@ -17,3 +17,26 @@ playwright-report/
 
 /backend/ai.local.json
 /backend/ai.local.*.tmp
+
+# Machine-local configuration, recovery material and private verification output
+*.local.json
+*.local.tmp
+*.local.*.tmp
+*.p12
+*.pfx
+*.pgpass
+*.dump
+*.backup
+*.sql.gz
+*.bundle
+*.gpg
+*.tar
+*.tar.gz
+*.tgz
+/implementation_reports/Stage_*/
+/audit_reports/
+/backups/
+
+# Legacy terminal diff capture and Windows/WSL filename alias
+/sisted supplier recommendations
+/sisted supplier recommendations"

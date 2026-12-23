@@ -27,3 +27,20 @@ backend/demo.py
 backend/run_*_journey.py
 implementation_reports
 audit_reports
+
+# Machine-local configuration, recovery material and private verification output
+**/*.local.json
+**/*.local.tmp
+**/*.local.*.tmp
+**/*.p12
+**/*.pfx
+**/*.pgpass
+**/*.dump
+**/*.backup
+**/*.sql.gz
+**/*.bundle
+**/*.gpg
+**/*.tar
+**/*.tar.gz
+**/*.tgz
+backups
