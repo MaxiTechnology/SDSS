@@ -1,7 +1,7 @@
 """Bounded, opaque supplier evidence storage. File contents never go to AI."""
 from hashlib import sha256
-from io import BytesIO
 from pathlib import PurePath
+from pdf_validation import validate_pdf
 
 MAX_FILE_BYTES=2*1024*1024
 MAX_PROJECT_BYTES=20*1024*1024
@@ -23,14 +23,8 @@ def validate_file(filename,content):
         if not text.strip() or any(ord(c)<32 and c not in '\t\r\n' for c in text):raise ValueError('Choose a nonempty plain UTF-8 text document.')
         mime='text/plain; charset=utf-8'
     elif extension=='.pdf':
-        from pypdf import PdfReader
         if not content.startswith(b'%PDF-'):raise ValueError('The file is not a PDF document.')
-        try:reader=PdfReader(BytesIO(content),strict=True)
-        except Exception:raise ValueError('The PDF could not be read. Choose a valid, unencrypted PDF.') from None
-        if reader.is_encrypted:raise ValueError('Password-protected PDFs are not supported.')
-        try:pages=len(reader.pages)
-        except Exception:raise ValueError('The PDF pages could not be read.') from None
-        if not 1<=pages<=50:raise ValueError('Use a PDF containing 1 to 50 pages.')
+        validate_pdf(content)
         mime='application/pdf'
     else:raise ValueError('Supported document types are PDF and plain text (.txt).')
     return filename,mime,sha256(content).hexdigest()

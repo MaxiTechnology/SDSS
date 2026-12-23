@@ -25,7 +25,7 @@ pycparser==3.12
 pydantic==2.14.3
 pydantic_core==2.50.4
 Pygments==2.21.0
-pypdf==6.7.5
+pypdf==7.4.2
 pytest==9.2.0
 reportlab==4.4.10
 starlette==1.10.0

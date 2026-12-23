@@ -1320,7 +1320,9 @@ def list_evidence(project_id:UUID,supplier_id:UUID):
 
 def store_evidence(project_id,supplier_id,document_id,filename,criteria_revision,supplier_updated_at,evidence_revision,check_id,content):
     import evidence
+    from pdf_validation import PdfValidationUnavailable
     try:filename,mime,digest=evidence.validate_file(filename,content)
+    except PdfValidationUnavailable as error:raise HTTPException(503,str(error),headers={'Retry-After':'5'}) from None
     except ValueError as error:raise HTTPException(422,str(error)) from None
     with database.connect() as connection:
         supplier,criteria=evidence_owner(connection,project_id,supplier_id)

@@ -1,4 +1,6 @@
 from io import BytesIO
+import subprocess
+import sys
 import pytest
 from pypdf import PdfWriter
 from evidence import validate_file,MAX_FILE_BYTES
@@ -19,6 +21,24 @@ def test_pdf_text_content_hash_and_filename_validation():
     assert validate_file('sample.PDF',pdf_bytes())[1]=='application/pdf'
     for name,content in [('bad.exe',b'abc'),('../file.txt',b'abc'),('C:\\file.txt',b'abc'),('bad\r\nfile.txt',b'abc'),('empty.txt',b''),('binary.txt',b'\x00abc'),('wrong.pdf',b'not a PDF'),('broken.pdf',b'%PDF-broken'),('encrypted.pdf',pdf_bytes(True)),('many.pdf',pdf_bytes(pages=51)),('large.txt',b'x'*(MAX_FILE_BYTES+1))]:
         with pytest.raises(ValueError):validate_file(name,content)
+
+
+def test_pdf_memory_limit_is_enforced_by_os():
+    # A single anonymous mapping reserves address space without filling it with data.
+    code = """
+import mmap
+from pdf_validation import MEMORY_BYTES, _limit_memory
+_limit_memory()
+try:
+    mapping = mmap.mmap(-1, MEMORY_BYTES * 2)
+except (OSError, MemoryError, OverflowError):
+    pass
+else:
+    mapping.close()
+    raise SystemExit('allocation exceeded the worker limit')
+"""
+    from pathlib import Path
+    subprocess.run([sys.executable, '-B', '-c', code], cwd=Path(__file__).parent, check=True, timeout=10)
 
 
 def test_evidence_change_invalidates_review_but_not_general_eligibility():
