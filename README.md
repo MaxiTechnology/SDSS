@@ -1,5 +1,7 @@
 # Supplier Selection Decision Support System (SSDSS)
 
+For invited academic SaaS hosting, see [secure hosted demonstration setup](deploy/ACADEMIC.md). Hosted access is disabled by default. It requires separate TLS storage and privately provisioned users. Only payments are simulated in hosted mode.
+
 ## SUPPLIER-SMART DSS subscription presentation
 
 ### Cloudflare inference in the presentation
@@ -10,7 +12,7 @@ AI weighting uses Cloudflare by default. Billing stays simulated. With this work
 wsl.exe -d Ubuntu -- bash presentation.sh --windows-https --cloudflare-file "../SUPPLIER-SELECTION PROJECT/backend/ai.local.json" <existing-schema>
 ```
 
-Replace `<existing-schema>` with the original presentation name before running. Omit `--windows-https` on a network with working native Python HTTPS. Omit `--cloudflare-file` for the worktree's own ignored backend file or backend environment variables. Use `bash presentation.sh --offline <existing-schema>` only for an explicitly simulated rehearsal. Never use reset to resume data. [Verification and startup guide](implementation_reports/cloudflare_ai/VERIFICATION.md).
+Replace `<existing-schema>` with the original presentation name before running. Omit `--windows-https` on a network with working native Python HTTPS. Omit `--cloudflare-file` for the worktree's own ignored backend file or backend environment variables. Use `bash presentation.sh --offline <existing-schema>` only for an explicitly simulated rehearsal. Never use reset to resume data. [Clean verification and deployment guide](deploy/ACADEMIC.md).
 
 ### Business workspace team
 

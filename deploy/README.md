@@ -1,5 +1,7 @@
 # Independent SSDSS deployment preparation
 
+For the invitation-only hosted SaaS demo follow [ACADEMIC.md](ACADEMIC.md) instead of the internal first-account procedure below. Both use migrations through 018. The profile diagnostic below addresses 016 only.
+
 Hosting is controlled by the owner, not ChatGPT: Render runs the Linux web service; a separate Neon project holds deployment accounts, procurement data and evidence. The existing local demo database must not be reused. No hosting account, service, database or public URL has been created by these files.
 
 ## Proposed service
