@@ -1,6 +1,6 @@
 # Supplier Selection Decision Support System (SSDSS)
 
-SUPPLIER-SMART DSS supports purchasing teams from evaluation criteria to a signed supplier decision. The React and TypeScript interface uses Vite. FastAPI and psycopg keep projects, access controls, subscriptions, approvals and report snapshots in PostgreSQL. The verified Linux stack uses Node 24, Python 3.14 and PostgreSQL 18. ReportLab renders reports. Uploaded PDF evidence is checked in a separate resource-limited pypdf process.
+SUPPLIER-SMART DSS helps purchasing teams compare suppliers across industries using their own criteria, eligibility rules and priorities. It records the evidence, ranking and signed human decision. The React and TypeScript interface uses Vite. FastAPI and psycopg keep projects, access controls, subscriptions, approvals and report snapshots in PostgreSQL. The verified Linux stack uses Node 24, Python 3.14 and PostgreSQL 18. ReportLab renders reports. Uploaded PDF evidence is checked in a separate resource-limited pypdf process.
 
 ## Resume the existing Windows and Ubuntu WSL presentation
 
@@ -23,13 +23,13 @@ The prepared Stage 1 runtime supplies the private loopback connection guard, Pos
 3. Populate the matrix, run deterministic TOPSIS and review supplier positions. Request an optional AI explanation with separate consent. Compare sensitivity scenarios and confirm a final decision under the appropriate role. Reopen saved versions and download permitted reports.
 4. Free supports two projects and five suppliers per project. Professional adds advanced tools at a simulated USD 15 per month with 20 projects and 50 suppliers per project. Business adds role-based teams of up to ten seats for a simulated USD 49 per month with configurable fair-use caps. Enterprise starts at USD 1,500 per year by inquiry. Prices and limits are authoritative on the backend. Payments, revenue and invoices are simulated. No real card or funds are collected.
 
-For invitation-only hosting and reproducible test commands see [the academic guide](deploy/ACADEMIC.md). SDSS_HOSTED_DEMO defaults to off. Only academic-v1 with separate initialized TLS storage, exact HTTPS origins and valid backend settings enables the controlled hosted workflow. Public registration remains disabled there. Linux HTTPS verification is separate from pending Docker and Render acceptance.
+For invitation-only hosting and reproducible test commands see [the academic guide](deploy/ACADEMIC.md). Hosted academic mode defaults to off. Enable it only with `SDSS_HOSTED_DEMO=academic-v1`, separately initialized TLS storage, exact HTTPS origins and valid backend settings. Each SaaS customer has an isolated workspace. Server-side role and plan checks plus PostgreSQL row security separate projects and billing records. Team managers have no global account administration rights. Public registration remains disabled there. Linux HTTPS verification is separate from pending Docker and Render acceptance.
 
 ## SUPPLIER-SMART DSS subscription presentation
 
 ### Business workspace team
 
-Sign in as `demo-business` and select [Team Management](http://127.0.0.1:5175/#/team) below **Plans & Billing**. If the presentation was already running when you updated the source, use Ctrl+C in its terminal and resume with the original printed schema name. This rebuilds the interface and applies migration 018 in place.
+Sign in as `demo-business` and select [Team Management](http://127.0.0.1:5175/#/team) below **Plans & Billing**. If the presentation was already running when you updated the source, use Ctrl+C in its terminal and use the resume command above for the existing presentation. The launcher rebuilds the interface and checks the existing schema.
 
 The owner can invite Procurement Officers and Approvers and appoint team managers. Managers may administer ordinary members. Each active account, including the owner and pending invitations, uses one of ten seats. [See the walkthrough and screenshots](implementation_reports/business_model_monetization/09_PRESENTATION_DEMONSTRATION_GUIDE.md#business-team-management).
 
@@ -76,7 +76,7 @@ For regular installations, back up the database and apply all reviewed migration
 
 See the [implementation report](implementation_reports/business_model_monetization/01_IMPLEMENTATION_SUMMARY.md), [live demonstration guide](implementation_reports/business_model_monetization/09_PRESENTATION_DEMONSTRATION_GUIDE.md) and [test results](implementation_reports/business_model_monetization/08_TEST_RESULTS_AND_REGRESSION_REPORT.md). Earlier project notes below describe development milestones and the original shared installation.
 
-Independent deployment preparation is in [deploy/README.md](deploy/README.md): an owner-controlled Render web service, a separate Neon database, HTTPS login and private first-administrator setup. No hosted service has been created; container and public-release checks remain pending.
+Independent deployment preparation is in [deploy/README.md](deploy/README.md): an owner-controlled Render web service, a separate Neon database, HTTPS login and private first-administrator setup. This repository does not establish the status of any existing hosted service. Docker execution and Render verification remain pending. Check live auto-deployment settings before publishing.
 
 University project under active development, based on the SDSS Figma prototype. React and TypeScript frontend, Python/FastAPI backend, PostgreSQL locally or on a separately configured host. Use synthetic demonstration data only. The shared workspace requires sign-in with role permissions; do not expose the local development API publicly.
 
