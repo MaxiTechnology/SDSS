@@ -2,6 +2,14 @@
 
 SUPPLIER-SMART DSS helps purchasing teams compare suppliers across industries using their own criteria, eligibility rules and priorities. It records the evidence, ranking and signed human decision. The React and TypeScript interface uses Vite. FastAPI and psycopg keep projects, access controls, subscriptions, approvals and report snapshots in PostgreSQL. The verified Linux stack uses Node 24, Python 3.14 and PostgreSQL 18. ReportLab renders reports. Uploaded PDF evidence is checked in a separate resource-limited pypdf process.
 
+## Software Engineering assignment · Stage 3.1 local candidate
+
+The [remediation and qualification report](implementation_reports/SOFTWARE_ENGINEERING/STAGE_03_1/15_FINAL_STAGE_03_1_REPORT.md) covers timezone compatibility, concurrent inference, accessibility and the isolated Docker rehearsal. Review [compatibility and operation](docs/software-engineering/06-compatibility.md) before upgrading an installation.
+
+Start with the [assessor guide](docs/software-engineering/README.md) and [implementation report](implementation_reports/SOFTWARE_ENGINEERING/STAGE_02/13_FINAL_STAGE_02_REPORT.md). The [public repository](https://github.com/MaxiTechnology/SDSS) and [hosted site](https://ssdss-vras.onrender.com/) are the earlier release until a separate publication step. Use a disposable local workspace for registration and testing. Academic hosting is by invitation.
+
+This version requires migrations through **019**. All signed-in roles can open **Help & Getting Started** and **Feedback & Support**. **Feedback Management** is for system administrators only. Feedback is stored in PostgreSQL separately from Enterprise inquiries. Do not enter credentials or confidential information.
+
 ## Resume the existing Windows and Ubuntu WSL presentation
 
 Use this repository's main checkout for development. On the prepared workstation, double-click **Start SSDSS.cmd** in its root. The equivalent PowerShell command from the same directory is
@@ -23,7 +31,7 @@ The prepared Stage 1 runtime supplies the private loopback connection guard, Pos
 3. Populate the matrix, run deterministic TOPSIS and review supplier positions. Request an optional AI explanation with separate consent. Compare sensitivity scenarios and confirm a final decision under the appropriate role. Reopen saved versions and download permitted reports.
 4. Free supports two projects and five suppliers per project. Professional adds advanced tools at a simulated USD 15 per month with 20 projects and 50 suppliers per project. Business adds role-based teams of up to ten seats for a simulated USD 49 per month with configurable fair-use caps. Enterprise starts at USD 1,500 per year by inquiry. Prices and limits are authoritative on the backend. Payments, revenue and invoices are simulated. No real card or funds are collected.
 
-For invitation-only hosting and reproducible test commands see [the academic guide](deploy/ACADEMIC.md). Hosted academic mode defaults to off. Enable it only with `SDSS_HOSTED_DEMO=academic-v1`, separately initialized TLS storage, exact HTTPS origins and valid backend settings. Each SaaS customer has an isolated workspace. Server-side role and plan checks plus PostgreSQL row security separate projects and billing records. Team managers have no global account administration rights. Public registration remains disabled there. Linux HTTPS verification is separate from pending Docker and Render acceptance.
+For invitation-only hosting and reproducible test commands see [the academic guide](deploy/ACADEMIC.md). Hosted academic mode defaults to off. Enable it only with `SDSS_HOSTED_DEMO=academic-v1`, separately initialized TLS storage, exact HTTPS origins and valid backend settings. Each SaaS customer has an isolated workspace. Server-side role and plan checks plus PostgreSQL row security separate projects and billing records. Team managers have no global account administration rights. Public registration remains disabled there. Stage 2 verification uses isolated Linux HTTPS. Production acceptance is separate.
 
 ## SUPPLIER-SMART DSS subscription presentation
 
@@ -72,7 +80,7 @@ Use the repository dependencies below and an isolated PostgreSQL database named 
 2. From `frontend`, run `npm ci`, `npm run build` and `npx vite preview --host 127.0.0.1 --port 5175 --strictPort`.
 3. Use the presentation link above. For development, the existing Vite server on 5173 also proxies to the API.
 
-For regular installations, back up the database and apply all reviewed migrations through 018 with `python database.py` before updating the application. Review [migration and recovery](implementation_reports/business_model_monetization/04_DATABASE_AND_MIGRATIONS.md) first. Do not run older application code against a multi-workspace database.
+For regular installations, back up the database and apply all reviewed migrations through 019 with `python database.py` before updating the application. Review [migration and recovery](implementation_reports/business_model_monetization/04_DATABASE_AND_MIGRATIONS.md) first. Do not run older application code against a multi-workspace database.
 
 See the [implementation report](implementation_reports/business_model_monetization/01_IMPLEMENTATION_SUMMARY.md), [live demonstration guide](implementation_reports/business_model_monetization/09_PRESENTATION_DEMONSTRATION_GUIDE.md) and [test results](implementation_reports/business_model_monetization/08_TEST_RESULTS_AND_REGRESSION_REPORT.md). Earlier project notes below describe development milestones and the original shared installation.
 
@@ -203,11 +211,11 @@ PDF export uses ReportLab 4.4.10 and bundled Noto Sans fonts under the SIL Open 
 Install updated dependencies with the backend virtual environment using python -m pip install -r requirements-lock.txt, then restart the backend to load report routes. Tests cover recommended/alternative/deferred reports, PDF text matching, escaped markup, Cyrillic text, missing historical details, long-table pagination, unsupported-character handling, project isolation, failed-download recovery and version navigation. The isolated cloud decision test verifies that saved reports remain identical after supplier edits and decision revisions.
 
 
-## Integration verification (SDSS-017, partial)
+## Earlier integration verification (SDSS-017)
 
 The manual journey has an isolated cloud acceptance test: test_manual_journey.py. It creates its own schema, applies migrations twice, creates a synthetic project and three suppliers, requires weight approval, checks pending eligibility, passes two suppliers and fails one, rejects an incomplete matrix, calculates TOPSIS, runs a sensitivity scenario without changing the baseline, confirms a human decision and downloads its PDF. It then changes an eligibility review and verifies stale ranking/decision warnings while the saved report remains unchanged. A cross-project report request is rejected. The schema is removed in a finally block; the user's demonstration project is not edited.
 
-Component browser tests cover the individual pages with mocked APIs; they are not a full browser journey against Neon. This verification does not complete SDSS-017: AHP, AI weighting, file uploads, broader accessibility/viewport review and recovery/deployment checks remain. See docs/manual-workflow-verification.md for the current acceptance record and release gaps.
+Component browser tests cover the individual pages with mocked APIs; they are not a full browser journey against Neon. This verification does not complete SDSS-017: AHP, AI weighting, file uploads, broader accessibility/viewport review and recovery/deployment checks remain. See docs/manual-workflow-verification.md for historical observations and [Stage 2 tests](docs/software-engineering/04-testing.md) for current evidence.
 
 
 ## AHP pairwise weighting (SDSS-009)
@@ -339,7 +347,7 @@ The API now reuses a bounded set of cloud database connections while rechecking 
 
 ## Shared workspace navigation
 
-Suppliers, Criteria & Weighting, Evaluations and Reports now open their own workspace pages. Supplier entries remain project-specific; reusable criteria templates always apply as unapproved manual drafts, and saved reports keep their original versions. Apply additive database migration 15 with `backend/.venv/Scripts/python.exe backend/database.py` and restart the backend after updating. See [workspace page scope and permissions](docs/workspace-pages.md). These pages still need user acceptance; deployment and the broader release checks remain outstanding.
+Suppliers, Criteria & Weighting, Evaluations and Reports now open their own workspace pages. Supplier entries remain project-specific; reusable criteria templates always apply as unapproved manual drafts, and saved reports keep their original versions. These views were introduced with migration 15. Apply the full sequence through 019 with `backend/.venv/Scripts/python.exe backend/database.py` and restart the backend after updating. See [workspace page scope and permissions](docs/workspace-pages.md). These pages still need user acceptance; deployment and the broader release checks remain outstanding.
 
 Dashboard and Purchasing Projects received a second loading improvement: their shared workflow projection now uses one SQL read instead of nine, with identical project summaries in verification. Warm projection reads measured about 0.42 seconds versus 1.3–1.5 seconds previously (authentication/rendering excluded). Navigation retains the last loaded list while explicitly refreshing it; failed reads still hide old totals and require retry. After a read finishes, later navigation asks the server again, and no authorization cache is added. See docs/page-loading-performance.md for scope and checks.
 
