@@ -51,7 +51,7 @@ def evaluations():
     query="SELECT state.*, (SELECT jsonb_build_object('id',r.id,'created_at',r.created_at,'rows',COALESCE(r.snapshot#>'{result,rows}','[]'::jsonb)) FROM ranking_runs r WHERE r.project_id=state.id ORDER BY r.created_at DESC,r.id DESC LIMIT 1) AS _evaluation FROM ("+workflow.PROJECTS_SQL+") state"
     with database.connect() as c:rows=c.execute(query).fetchall()
     projects=[{**workflow.summarize_project(r,serialize,eligibility_supplier,matrix_errors,include_current=True),'calculation':r['_evaluation']} for r in rows]
-    return {'projects':sorted(projects,key=lambda p:(p['last_activity_at'],p['id']),reverse=True)}
+    return {'projects':sorted(projects,key=workflow.activity_key,reverse=True)}
 
 
 @router.get('/reports')

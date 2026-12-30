@@ -1,7 +1,8 @@
 """Read-only workflow projection shared by project lists and the dashboard."""
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Literal, get_args
 from uuid import UUID
 
@@ -25,14 +26,55 @@ def price_unit_conflict(configuration, currency):
     return None
 
 
-def matrix_token(criteria,weights,eligible):
-    inputs = [criteria['revision'], criteria['currency'], weights['revision'],
-              [(s['id'], s['updated_at'], s['revision']) for s in eligible]]
-    unit = capped_price_unit(criteria['configuration'])
-    if unit is not None and unit != criteria['currency']:
-        # Older matrices forced reviewed money into this independent measurement.
-        inputs.append(['independent_price_unit', unit])
-    return hashlib.sha256(json.dumps(inputs, default=str).encode()).hexdigest()
+def instant(value):
+    """Compare aware timestamps by elapsed time, including the second DST fold."""
+    dt = datetime.fromisoformat(value) if isinstance(value, str) else value
+    if dt.utcoffset() is None:
+        raise ValueError('An offset is required for a workflow instant.')
+    return dt.astimezone(timezone.utc)
+
+
+def same_instant(left, right):
+    return (left is not None and right is not None
+            and left.utcoffset() is not None and right.utcoffset() is not None
+            and instant(left) == instant(right))
+
+
+def activity_key(project):
+    return instant(project['last_activity_at']), project['id']
+
+
+def matrix_token(criteria, weights, eligible, stored=None):
+    """Reproduce the exact historical input sequence, never trusting a client token."""
+    suppliers = []
+    for supplier in eligible:
+        stamp = supplier['updated_at']
+        # Older date-only inputs have no offset. Never infer one for them.
+        if not (isinstance(stamp, str) and len(stamp) == 10):
+            stamp = instant(stamp)
+        suppliers.append((supplier['id'], stamp, supplier['revision']))
+
+    def digest(zone):
+        rendered = [(sid, stamp.astimezone(zone).isoformat() if isinstance(stamp, datetime)
+                     else stamp, revision) for sid, stamp, revision in suppliers]
+        inputs = [criteria['revision'], criteria['currency'], weights['revision'], rendered]
+        unit = capped_price_unit(criteria['configuration'])
+        if unit is not None and unit != criteria['currency']:
+            inputs.append(['independent_price_unit', unit])
+        return hashlib.sha256(json.dumps(inputs, default=str).encode()).hexdigest()
+
+    canonical = digest(timezone.utc)
+    if stored and stored != canonical:
+        # Only a persisted matrix may retain a legacy identity. Render the *whole*
+        # ordered set in one supported writer zone (including its DST rules).
+        for name in ('Europe/Berlin', 'Asia/Yekaterinburg', 'America/New_York'):
+            try:
+                zone = ZoneInfo(name)
+            except ZoneInfoNotFoundError:
+                continue  # Unprovable legacy matrices must be reviewed.
+            if digest(zone) == stored:
+                return stored
+    return canonical
 
 
 def derive(project,suppliers,criteria,weights,reviews,matrix,run,decision,eligibility_fn,errors_fn,*,include_current=False):
@@ -56,7 +98,7 @@ def derive(project,suppliers,criteria,weights,reviews,matrix,run,decision,eligib
                 eligible=[s for s in eligible if s['eligibility']=='eligible']
                 if len(eligible)>=2:
                     stage='Evaluation matrix';path=prefix+'/matrix'
-                    token=matrix_token(criteria,weights,eligible)
+                    token=matrix_token(criteria,weights,eligible,matrix and matrix['context'])
                     ready=bool(matrix and matrix['context']==token and not errors_fn(matrix['entries'],eligible,selected,criteria['configuration']['maximum_price'],project['currency']))
                     if ready:
                         status='Ready to evaluate'
@@ -73,7 +115,7 @@ def derive(project,suppliers,criteria,weights,reviews,matrix,run,decision,eligib
     for row,field in [(criteria,'updated_at'),(weights,'updated_at'),(matrix,'updated_at'),(run,'created_at'),(decision,'created_at')]:
         if row and row.get(field):activity.append(row[field])
     result = {'workflow_status':status,'workflow_stage':stage,'resume_path':path,'supplier_count':len(suppliers),
-            'last_activity_at':max(activity).isoformat(),'decision_id':str(decision['id']) if decision else None}
+            'last_activity_at':max(activity,key=instant).isoformat(),'decision_id':str(decision['id']) if decision else None}
     if include_current:result['evaluation_current']=run_current
     return result
 
@@ -133,4 +175,4 @@ def summarize_project(row,serialize,eligibility_fn,errors_fn,*,include_current=F
 def load_projects(connection,serialize,eligibility_fn,errors_fn):
     result = [summarize_project(row,serialize,eligibility_fn,errors_fn)
               for row in connection.execute(PROJECTS_SQL).fetchall()]
-    return sorted(result,key=lambda p:(p['last_activity_at'],p['id']),reverse=True)
+    return sorted(result,key=activity_key,reverse=True)

@@ -6,6 +6,7 @@ import {Accounts} from './accounts';
 import {TeamManagement} from './team';
 import {AccountMenu,ProfilePage} from './profile';
 import {TopNavigation} from './top-navigation';
+import {FeedbackForm,FeedbackManagement,GettingStarted,SupportIcon} from './support';
 import {confirmHeaderNavigation} from './unsaved-changes';
 import { Dashboard, WORKFLOW_STATUSES } from './dashboard';
 import { AIWeighting } from './ai';
@@ -85,6 +86,9 @@ function App() {
   const accountView=route==="/accounts";
   const profileView=route==="/profile"||route==="/profile/photo"||route==="/profile/security";
   const workspaceInfo:Record<string,{title:string;subtitle:string}>= {
+    '/feedback':{title:'Feedback & Support',subtitle:'Send a question, report a problem or suggest an improvement.'},
+    '/help':{title:'Help & Getting Started',subtitle:'Follow a supplier comparison from the first quote to the final decision.'},
+    '/feedback-management':{title:'Feedback Management',subtitle:'Review submissions from all workspaces and track their status.'},
     '/team':{title:'Team Management',subtitle:'Invite colleagues and manage access to this workspace.'},
     '/suppliers':{title:'Suppliers',subtitle:'Find and manage supplier entries across purchasing projects.'},
     '/criteria':{title:'Criteria & Weighting',subtitle:'Review project setups and reuse criteria templates with fresh approval.'},
@@ -92,7 +96,7 @@ function App() {
     '/reports':{title:'Reports',subtitle:'Search saved decision versions and download their reports.'},
   };
   const workspaceView=Object.prototype.hasOwnProperty.call(workspaceInfo,route);
-  const navPaths=['/dashboard','/','/suppliers','/criteria','/evaluations','/reports','/accounts','/subscription','/revenue','/team'];
+  const navPaths=['/dashboard','/','/suppliers','/criteria','/evaluations','/reports','/accounts','/subscription','/revenue','/team','/help','/feedback','/feedback-management'];
   const [items, setItems] = useState<Project[]>([]);
   const [hasList, setHasList] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -294,9 +298,10 @@ function App() {
         </button>
         <p className="suite">PROCUREMENT SUITE</p>
         <nav className="main-navigation" aria-label="Main navigation">
-          {[0,1,2,3,4,5,7,...(billing.data?.can_manage_team?[9]:[]),...(canManage?[8]:[]),6].map(i => {
+          {[0,1,2,3,4,5,7,...(billing.data?.can_manage_team?[9]:[]),10,11,...(canManage?[8,12]:[]),6].map(i => {
             const v=["Dashboard","Purchasing Projects","Suppliers","Criteria & Weighting",
-              "Evaluations","Reports","User Accounts","Plans & Billing","Revenue & Subscriptions","Team Management"][i];
+              "Evaluations","Reports","User Accounts","Plans & Billing","Revenue & Subscriptions","Team Management",
+              "Help & Getting Started","Feedback & Support","Feedback Management"][i];
             return (
             <button
               aria-current={navigationActive(i)?"page":undefined}
@@ -308,9 +313,9 @@ function App() {
               aria-describedby={sidebarCollapsed ? `nav-tooltip-${i}` : undefined}
               title={i===6&&!canManage?"Administrator access only":undefined}
               className={navigationActive(i)?"active":""}
-              onClick={() => go(navPaths[i])}
+              onClick={() => route==='/feedback'?goFromHeader(navPaths[i]):go(navPaths[i])}
             >
-              {i<7?<Icon n={14+i}/>:<span className="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">{i===9?<><circle cx="9" cy="8" r="3.5"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 5v2"/></>:i===7?<><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h5"/></>:<path d="M3 3v18h18M8 17v-6m5 6V5m5 12V8"/>}</svg></span>}
+              {i>=10?<SupportIcon index={i}/>:i<7?<Icon n={14+i}/>:<span className="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">{i===9?<><circle cx="9" cy="8" r="3.5"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 5v2"/></>:i===7?<><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h5"/></>:<path d="M3 3v18h18M8 17v-6m5 6V5m5 12V8"/>}</svg></span>}
               <span className="nav-label">{v}</span>
               <span className="nav-tooltip" role="tooltip" id={`nav-tooltip-${i}`}>{i===6&&!canManage ? `${v} — Administrator access only` : v}</span>
             </button>
@@ -395,7 +400,9 @@ function App() {
             </div>
           )}
           {profileError&&<div role="alert" className="error">Profile information could not be loaded: {profileError}<button onClick={()=>setProfileAttempt(value=>value+1)}>Try again</button></div>}
-          {route==='/team'?<TeamManagement billing={billing}/>:billingView?<Billing key={route} route={route} state={billing}/>:
+          {route==='/feedback'?<FeedbackForm/>:route==='/help'?<GettingStarted/>:
+          route==='/feedback-management'?(canManage?<FeedbackManagement/>:<p className="error" role="alert">System administrator access required.</p>):
+          route==='/team'?<TeamManagement billing={billing}/>:billingView?<Billing key={route} route={route} state={billing}/>:
           restricted?<Upgrade message={pageTitle+' is available with Professional and Business.'}/>:
           full?<Upgrade message={'Your '+plan!.name+' project allowance is full. Existing projects remain available.'}/>:
           profileView ? profileLoading?<p role="status">Loading profile…</p>:profileError?null:<ProfilePage target={route.split('/')[2]||''}/> : workspaceView ? (route==='/suppliers'?<SupplierDirectory/>:route==='/criteria'?<CriteriaLibrary/>:route==='/evaluations'?<EvaluationOverview/>:<ReportLibrary/>) : accountView ? <Accounts/> : (loading && !nestedView) || (!formView && !hasList && !error) ? (

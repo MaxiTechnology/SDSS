@@ -10,12 +10,13 @@ import database
 import psycopg
 import auth
 import billing
+import feedback
 import project_read
 import user_profile
 import global_search
-from workflow import Currency
+from workflow import Currency, same_instant
 
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from starlette.concurrency import run_in_threadpool
 
 @asynccontextmanager
@@ -29,6 +30,7 @@ async def lifespan(application):
 app = FastAPI(title="SSDSS API",dependencies=[Depends(auth.authorize)],lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(billing.router)
+app.include_router(feedback.router)
 app.include_router(user_profile.router)
 app.include_router(global_search.router)
 
@@ -36,6 +38,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 @app.exception_handler(RequestValidationError)
 async def safe_validation(request,error):
+    if request.url.path.startswith(('/api/feedback','/api/admin/feedback')):
+        return JSONResponse(status_code=422,content={'detail':'Check the feedback fields, lengths and rating.'})
     if request.url.path.startswith(('/api/auth/','/api/billing/members')):
         return JSONResponse(status_code=422,content={'detail':'Check the account fields. Passwords must be 15–128 characters when creating or changing them.'})
     if request.url.path.startswith('/api/profile'):
@@ -138,7 +142,7 @@ def update_project(project_id: UUID, payload: ProjectUpdate):
         row = connection.execute("SELECT * FROM purchasing_projects WHERE id = %s FOR UPDATE", (project_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Project not found.")
-        if row["updated_at"] != payload.expected_updated_at:
+        if not same_instant(row["updated_at"], payload.expected_updated_at):
             if all(row[key] == value for key, value in values.items()):
                 return serialize(row)
             raise HTTPException(409, "This project changed since you opened it. Your entries are kept. Cancel editing and reopen the project before trying again.")
@@ -219,7 +223,7 @@ def edit_supplier(project_id: UUID, supplier_id: UUID, payload: SupplierUpdate):
         if row is None:
             raise HTTPException(404,"Supplier not found in this project.")
         values=payload.model_dump(exclude={"expected_updated_at"})
-        if row["updated_at"] != payload.expected_updated_at:
+        if not same_instant(row["updated_at"], payload.expected_updated_at):
             if all(row[key]==value for key,value in values.items()):
                 return supplier_json(row)
             raise HTTPException(409,"This supplier changed in another window. Your entries are kept. Close the form and refresh before editing again.")
@@ -237,7 +241,7 @@ def remove_supplier(project_id: UUID, supplier_id: UUID, expected_updated_at: da
         row=connection.execute("SELECT * FROM project_suppliers WHERE id=%s AND project_id=%s FOR UPDATE",(supplier_id,project_id)).fetchone()
         if row is None:
             return Response(status_code=204)
-        if row["updated_at"] != expected_updated_at:
+        if not same_instant(row["updated_at"], expected_updated_at):
             raise HTTPException(409,"This supplier changed in another window. Refresh before removing it.")
         connection.execute("UPDATE supplier_evidence SET archived_at=clock_timestamp() WHERE supplier_id=%s AND project_id=%s AND archived_at IS NULL",(supplier_id,project_id))
         connection.execute("DELETE FROM project_suppliers WHERE id=%s AND project_id=%s",(supplier_id,project_id))
@@ -444,7 +448,7 @@ def eligibility_context(connection, project_id):
 
 def eligibility_supplier(supplier, review, criteria):
     configuration = criteria['configuration']
-    current = bool(review and review['criteria_revision'] == criteria['revision'] and review['supplier_updated_at'] == supplier['updated_at'] and review.get('evidence_revision',0) == supplier.get('evidence_revision',0) and review['determinations'].get('currency') == criteria['currency'])
+    current = bool(review and review['criteria_revision'] == criteria['revision'] and same_instant(review['supplier_updated_at'], supplier['updated_at']) and review.get('evidence_revision',0) == supplier.get('evidence_revision',0) and review['determinations'].get('currency') == criteria['currency'])
     stored = review['determinations'] if current else {}
     checks = {c['id']: stored.get('checks', {}).get(c['id'], {'status':'pending','notes':''}) for c in configuration['mandatory_checks']}
     statuses = [c['status'] for c in checks.values()]
@@ -481,7 +485,7 @@ def save_eligibility(project_id: UUID, supplier_id: UUID, payload: EligibilityRe
         supplier = connection.execute('SELECT * FROM project_suppliers WHERE id=%s AND project_id=%s', (supplier_id,project_id)).fetchone()
         if not supplier:
             raise HTTPException(404, 'Supplier not found in this project.')
-        if payload.criteria_revision != criteria['revision'] or payload.supplier_updated_at != supplier['updated_at'] or payload.currency != criteria['currency'] or payload.evidence_revision != supplier.get('evidence_revision',0):
+        if payload.criteria_revision != criteria['revision'] or not same_instant(payload.supplier_updated_at, supplier['updated_at']) or payload.currency != criteria['currency'] or payload.evidence_revision != supplier.get('evidence_revision',0):
             raise HTTPException(409, 'Supplier, criteria or evidence changed. Cancel and refresh the review. Your entries are kept.')
         if set(payload.checks) != {c['id'] for c in criteria['configuration']['mandatory_checks']}:
             raise HTTPException(422, 'Review exactly the configured mandatory checks.')
@@ -492,7 +496,7 @@ def save_eligibility(project_id: UUID, supplier_id: UUID, payload: EligibilityRe
         files=connection.execute(f'SELECT {COLUMNS} FROM supplier_evidence WHERE project_id=%s AND supplier_id=%s AND archived_at IS NULL ORDER BY created_at,id',(project_id,supplier_id)).fetchall()
         if files:determinations['evidence_files']=[metadata(f) for f in files]
         review = connection.execute('SELECT * FROM supplier_reviews WHERE supplier_id=%s FOR UPDATE', (supplier_id,)).fetchone()
-        if review and review['criteria_revision'] == payload.criteria_revision and review['supplier_updated_at'] == supplier['updated_at'] and review.get('evidence_revision',0) == supplier.get('evidence_revision',0) and review['determinations'] == determinations and str(review.get('reviewer_id'))==str(auth.actor_id()):
+        if review and review['criteria_revision'] == payload.criteria_revision and same_instant(review['supplier_updated_at'], supplier['updated_at']) and review.get('evidence_revision',0) == supplier.get('evidence_revision',0) and review['determinations'] == determinations and str(review.get('reviewer_id'))==str(auth.actor_id()):
             return eligibility_supplier(supplier, review, criteria)
         if payload.expected_revision != (review['revision'] if review else 0):
             raise HTTPException(409, 'Review changed in another window. Reload before saving. Your entries are kept.')
@@ -547,7 +551,8 @@ def matrix_context(connection, project_id):
         raise HTTPException(422, 'At least two eligible suppliers are required for the evaluation matrix.')
     weights = connection.execute('SELECT * FROM project_weights WHERE project_id=%s', (project_id,)).fetchone()
     from workflow import matrix_token
-    token = matrix_token(criteria,weights,eligible)
+    matrix = connection.execute('SELECT context FROM project_matrix WHERE project_id=%s', (project_id,)).fetchone()
+    token = matrix_token(criteria,weights,eligible,matrix and matrix['context'])
     selected = [c for c in criteria['configuration']['criteria'] if c['selected']]
     return criteria, eligible, selected, token
 
@@ -633,6 +638,10 @@ def save_matrix(project_id: UUID, payload: MatrixSave):
         row = connection.execute('SELECT * FROM project_matrix WHERE project_id=%s FOR UPDATE',(project_id,)).fetchone()
         if row and row['context'] == context and row['entries'] == entries: return matrix_json(row,criteria,suppliers,selected,context)
         if payload.expected_revision != (row['revision'] if row else 0): raise HTTPException(409,'Matrix changed in another window. Reload before saving. Your entries are kept.')
+        # A real edit creates a new revision. Unchanged legacy retries returned above.
+        from workflow import matrix_token
+        weights = connection.execute('SELECT revision FROM project_weights WHERE project_id=%s',(project_id,)).fetchone()
+        context = matrix_token(criteria,weights,suppliers)
         basis = {'currency': criteria['currency'], 'criteria': selected, 'price_unit_checked': True}
         row = connection.execute("""INSERT INTO project_matrix(project_id,entries,context,revision,input_basis) VALUES (%s,%s,%s,1,%s)
             ON CONFLICT(project_id) DO UPDATE SET entries=EXCLUDED.entries,context=EXCLUDED.context,input_basis=EXCLUDED.input_basis,
@@ -688,6 +697,30 @@ def get_ranking(project_id: UUID):
     return ranking_json(row,context,revision)
 
 
+@contextmanager
+def ai_reservation(project_id, operation, inputs, request_id=None):
+    """Nonblocking transaction locks shared across processes, with no row locks.
+
+    Use a separate short-lived database connection so a slow provider cannot
+    exhaust the request pool while quota checks and final writes need a lease.
+    """
+    import json
+    from hashlib import sha256
+    scope = ['ssdss-ai', operation, str(database.workspace.get()), str(auth.actor_id()),
+             str(project_id), inputs]
+    keys = [sha256(json.dumps(scope, sort_keys=True, default=str).encode()).hexdigest()]
+    if request_id is not None:
+        # Suggestions also have a globally unique primary key. Never reuse
+        # another caller's response on a conflicting UUID.
+        keys.append('ssdss-ai-request:' + str(request_id))
+    with psycopg.connect(**database.settings(), connect_timeout=10) as guard:
+        for key in keys:
+            if not guard.execute('SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0))',
+                                 (key,)).fetchone()[0]:
+                raise HTTPException(409, 'An AI request is already in progress. Wait for it to finish and reload.')
+        yield
+
+
 @app.post('/api/projects/{project_id}/rankings/recommendation')
 def generate_ranking_recommendation(project_id: UUID, request: Request):
     if request.headers.get('x-sdss-ai-consent') != 'cloudflare':
@@ -725,15 +758,16 @@ def generate_ranking_recommendation(project_id: UUID, request: Request):
         ).fetchall()
         sensitivity_scenarios = [scenario['snapshot'] for scenario in scenario_rows]
 
-    try:
-        billing.hosted.reserve_ai()
-        ai_result, context_data = recommendation.generate_recommendation(
-            project,
-            snapshot,
-            sensitivity_scenarios,
-        )
-    except cloudflare_ai.AIConnectionError as error:
-        raise HTTPException(503, str(error)) from None
+    with ai_reservation(project_id, 'explanation', [row['id'], project, sensitivity_scenarios]):
+        try:
+            billing.hosted.reserve_ai()
+            ai_result, context_data = recommendation.generate_recommendation(
+                project,
+                snapshot,
+                sensitivity_scenarios,
+            )
+        except cloudflare_ai.AIConnectionError as error:
+            raise HTTPException(503, str(error)) from None
 
     # Recheck all ranking inputs after the external provider call.
     with database.connect() as connection:
@@ -1213,22 +1247,31 @@ def get_ai_weights(project_id:UUID):
 
 @app.post('/api/projects/{project_id}/weights/ai/suggest')
 def suggest_ai_weights(project_id:UUID,payload:AISuggestionRequest):
-    import ai_weighting,cloudflare_ai
-    from psycopg.types.json import Jsonb
     mode = billing.ai_mode()
     if (billing.demo_enabled() or payload.expected_mode is not None) and payload.expected_mode != mode:
         raise HTTPException(409,'AI mode changed. Reload the page and review the data sharing notice before continuing.')
+    inputs = [mode, payload.criteria_revision, payload.expected_revision, payload.priorities]
+    with ai_reservation(project_id, 'weights', inputs, payload.id):
+        return _suggest_ai_weights(project_id, payload, mode)
+
+
+def _suggest_ai_weights(project_id, payload, mode):
+    import ai_weighting,cloudflare_ai
+    from psycopg.types.json import Jsonb
     request=payload.model_dump(mode='json',exclude_none=True)
+    request.update(actor=str(auth.actor_id()), workspace=str(database.workspace.get()), mode=mode)
     with database.connect() as connection:
         criteria,selected,context,token=ai_context(connection,project_id)
-        def existing():
+        def existing(connection, latest_token):
             found=connection.execute('SELECT * FROM project_ai_suggestions WHERE id=%s',(payload.id,)).fetchone()
             if not found:return None
-            if found['project_id']!=project_id or found['request']!=request:raise HTTPException(409,'This request identifier was already used. Reload before requesting suggestions.')
+            if (found['project_id']!=project_id or found['request']!=request
+                    or found['context']!=token or latest_token!=token):
+                raise HTTPException(409,'This request identifier was already used or inputs changed. Reload before requesting suggestions.')
             draft=connection.execute('SELECT * FROM project_ai_drafts WHERE project_id=%s',(project_id,)).fetchone()
             if not draft or draft['suggestion_id']!=payload.id:raise HTTPException(409,'This suggestion was already saved. Reload the current AI draft.')
             return ai_state(connection,project_id)
-        found=existing()
+        found=existing(connection, token)
         if found:return found
         draft=connection.execute('SELECT revision FROM project_ai_drafts WHERE project_id=%s',(project_id,)).fetchone()
         if payload.criteria_revision!=criteria['revision'] or payload.expected_revision!=(draft['revision'] if draft else 0):
@@ -1244,7 +1287,7 @@ def suggest_ai_weights(project_id:UUID,payload:AISuggestionRequest):
     except cloudflare_ai.AIConnectionError as error:raise HTTPException(503,str(error)) from None
     with database.connect() as connection:
         _,_,_,latest_token=ai_context(connection,project_id)
-        found=existing()
+        found=existing(connection, latest_token)
         if found:return found
         draft=connection.execute('SELECT revision FROM project_ai_drafts WHERE project_id=%s',(project_id,)).fetchone()
         if token!=latest_token or payload.expected_revision!=(draft['revision'] if draft else 0):
@@ -1335,7 +1378,7 @@ def store_evidence(project_id,supplier_id,document_id,filename,criteria_revision
             if old['project_id']!=project_id or old['supplier_id']!=supplier_id or old['filename']!=filename or old['sha256']!=digest or old['check_id']!=check_id or old['criteria_revision']!=criteria_revision or old['archived_at']:
                 raise HTTPException(409,'This upload identifier was already used. Choose the file again to start a new upload.')
             return {'file':evidence.metadata(old),'evidence_revision':supplier['evidence_revision']}
-        if not criteria or criteria['revision']!=criteria_revision or supplier['updated_at']!=supplier_updated_at or supplier['evidence_revision']!=evidence_revision:
+        if not criteria or criteria['revision']!=criteria_revision or not same_instant(supplier['updated_at'], supplier_updated_at) or supplier['evidence_revision']!=evidence_revision:
             raise HTTPException(409,'Supplier, criteria or files changed. Cancel and refresh the review before uploading.')
         checks={c['id']:c for c in criteria['configuration']['mandatory_checks']}
         if check_id is not None and check_id not in checks:raise HTTPException(422,'Choose a current mandatory requirement or General supplier evidence.')

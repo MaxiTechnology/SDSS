@@ -5,7 +5,7 @@
   --color-page: #F4F6F9;
   --color-card: #FFFFFF;
   --color-text: #1E293B;
-  --color-muted: #64748B;
+  --color-muted: #53647B;
   --color-border: #E2E8F0;
   --color-success: #16A34A;
   --color-warning: #D97706;
@@ -793,22 +793,40 @@ dialog::backdrop { background:#0006; }
 
 .matrix-cell-error { display:block; color:#b42318; font-size:12px; margin-top:6px; }
 .matrix-page .matrix-scroll-hint {margin:16px 0 8px;font-size:12px}
-.matrix-page .matrix-table {--supplier-column-width:180px;scroll-padding-inline:calc(var(--supplier-column-width) + 8px) 8px}
+.matrix-page .matrix-table {
+  --supplier-column-width:180px;
+  container-type:inline-size;
+  scroll-padding-inline-start:var(--supplier-column-width);
+  scroll-snap-type:x mandatory;
+}
+.matrix-page .matrix-table table {--visible-columns:1}
+@container (min-width:640px) {.matrix-page .matrix-table table {--visible-columns:2}}
+@container (min-width:900px) {.matrix-page .matrix-table table {--visible-columns:3}}
+@container (min-width:1140px) {.matrix-page .matrix-table table {--visible-columns:4}}
+@container (min-width:1380px) {.matrix-page .matrix-table table {--visible-columns:5}}
 .matrix-page .matrix-table th, .matrix-page .matrix-table td {white-space:normal;overflow-wrap:anywhere}
-.matrix-page .matrix-table th:not(:first-child), .matrix-page .matrix-table td:not(:first-child) {min-width:200px}
-.matrix-page .matrix-table th:first-child, .matrix-page .matrix-table td:first-child {position:sticky;left:0;width:var(--supplier-column-width);min-width:var(--supplier-column-width);max-width:var(--supplier-column-width)}
+/* Align an integral number of measurements beside the pinned label, including
+   the last scroll position. No partial price column at rest. */
+.matrix-page .matrix-table :is(th,td):not(:first-child) {
+  min-width:calc((100cqw - var(--supplier-column-width)) / var(--visible-columns));
+  padding-inline:8px;
+}
+.matrix-page .matrix-table th:not(:first-child) {scroll-snap-align:start}
+.matrix-page .matrix-table :is(th,td):first-child {position:sticky;left:0;width:var(--supplier-column-width);min-width:var(--supplier-column-width);max-width:var(--supplier-column-width)}
 .matrix-page .matrix-table th:first-child {z-index:3;background:var(--color-page)}
 .matrix-page .matrix-table td:first-child {z-index:2;background:white}
-.matrix-page .matrix-table input {scroll-margin-inline:4px}
+.matrix-page .matrix-table input {width:100%;min-width:0;padding-inline:4px;appearance:textfield;font-variant-numeric:tabular-nums;border-color:var(--color-muted)}
+.matrix-page .matrix-table input::-webkit-inner-spin-button {appearance:none}
+.matrix-page .matrix-table .full-amount {display:block;margin-top:8px;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.matrix-page .matrix-table input:focus-visible {outline:3px solid var(--color-primary)}
 .matrix-page .matrix-navigation, .matrix-page .matrix-save, .matrix-page .matrix-calculation {margin-top:24px}
 .matrix-page .matrix-navigation {gap:12px}
 .matrix-page .matrix-save, .matrix-page .matrix-calculation {padding-top:20px;border-top:1px solid var(--color-border)}
 .matrix-page .matrix-calculation .info {margin:0 0 12px}
 .matrix-page .matrix-navigation button, .matrix-page .matrix-save button, .matrix-page .matrix-calculation button {max-width:100%}
 @media(max-width:700px) {
-  .matrix-page .matrix-table {--supplier-column-width:120px}
-  .matrix-page .matrix-table th:not(:first-child), .matrix-page .matrix-table td:not(:first-child) {width:160px;min-width:160px;max-width:160px}
-  .matrix-page .matrix-table input {max-width:140px}
+  .matrix-page .matrix-table {--supplier-column-width:92px}
+  .matrix-page .matrix-table :is(th,td):first-child {padding-inline:6px}
 }
 
 .suppliers-page > .toolbar {align-items:flex-end}

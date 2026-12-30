@@ -286,6 +286,10 @@ def test_rejects_competitor_advantage_as_a_reason(monkeypatch):
 
 def test_recommendation_endpoint_uses_saved_ranking_and_handles_failures(monkeypatch):
     import app as application
+    from contextlib import nullcontext
+    # This unit fixture has no PostgreSQL connection. DB contention is covered
+    # separately by the authenticated integration tests.
+    monkeypatch.setattr(application, 'ai_reservation', lambda *args: nullcontext())
 
     project_id, ranking_id = uuid4(), uuid4()
     snapshot = sample_snapshot()

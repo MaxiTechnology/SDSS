@@ -124,6 +124,9 @@ def resolve_session(raw):
 
 
 def permitted(role,method,path):
+    if path == '/api/feedback' and method == 'POST':return role in ROLES
+    if path == '/api/admin/feedback' or path.startswith('/api/admin/feedback/'):
+        return role == 'administrator'
     if path.startswith('/api/billing/'):return role in ROLES
     if path.startswith('/api/auth/users'):return role=='administrator'
     if method in ('GET','HEAD','OPTIONS'):return role in ROLES

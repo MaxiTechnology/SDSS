@@ -60,12 +60,12 @@ def verify(c):
     if not c.execute("""
         SELECT 1 FROM public.academic_usage WHERE bucket=%s AND used=0
         AND (SELECT array_agg(version::int ORDER BY version) FROM sdss_migrations)
-             = ARRAY(SELECT generate_series(1,18))
+             = ARRAY(SELECT generate_series(1,19))
         AND NOT EXISTS (SELECT FROM payment_transactions WHERE provider IS DISTINCT FROM 'demo')
         AND EXISTS (SELECT FROM auth_users WHERE role='administrator' AND active)
         """, (MODE,)).fetchone():
         raise RuntimeError("Hosted schema, payment provider or administrator check failed.")
-    for name in ('purchasing_projects','criteria_templates','template_applications'):
+    for name in ('purchasing_projects','criteria_templates','template_applications','feedback'):
         if not c.execute("""SELECT 1 FROM pg_class WHERE oid=%s::regclass
                             AND relforcerowsecurity AND row_security_active(oid)""",(name,)).fetchone():
             raise RuntimeError("Workspace row security must be enforced.")

@@ -114,7 +114,7 @@ def test_profile_persistence_permissions_and_migrations(monkeypatch):
             database.migrate(connection)
             assert connection.execute('SELECT version FROM sdss_migrations WHERE version=16').fetchone()['version'] == 16
             assert connection.execute('SELECT version FROM sdss_migrations WHERE version=17').fetchone()['version'] == 17
-            assert connection.execute('SELECT max(version) AS version FROM sdss_migrations').fetchone()['version'] == 18
+            assert connection.execute('SELECT max(version) AS version FROM sdss_migrations').fetchone()['version'] == 19
             assert connection.execute('SELECT * FROM auth_users WHERE id=%s', (admin_id,)).fetchone() == before_user
             assert connection.execute('SELECT * FROM purchasing_projects WHERE id=%s', (project_id,)).fetchone() == before_project
         with connect() as connection:
@@ -176,7 +176,8 @@ client.close()
         environment.update(DATABASE_URL=url, PGOPTIONS=f'-csearch_path={schema}',
                            SDSS_PROFILE_TEST_SECRET=secret, SDSS_PROFILE_TEST_VERSION=versions[-1])
         for _ in range(2):
-            subprocess.run([sys.executable, '-c', check], env=environment, check=True, capture_output=True, timeout=30)
+            subprocess.run([sys.executable, '-c', check], cwd=Path(__file__).parent,
+                           env=environment, check=True, capture_output=True, timeout=30)
         assert officer.post('/api/auth/logout').status_code == 204
         assert officer.get('/api/profile/photo').status_code == 401
         other_browser = signed_in('officer')

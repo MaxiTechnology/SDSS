@@ -57,7 +57,14 @@ def test_one_read_preserves_workflow_states_precision_and_latest_versions():
                 expected.append({**serialize(saved),**derive(*v,eligibility_supplier,matrix_errors)})
             counted=Count();actual=load_projects(counted,serialize,eligibility_supplier,matrix_errors)
             assert counted.n==1
-            assert actual==sorted(expected,key=lambda p:(p['last_activity_at'],p['id']),reverse=True)
+            # The API intentionally preserves the displayed offset. Compare the
+            # instant and the full remaining projection, including exact statuses.
+            from datetime import datetime, timezone
+            def comparable(row):
+                activity = datetime.fromisoformat(row['last_activity_at']).astimezone(timezone.utc)
+                return {**row, 'last_activity_at':activity}
+            assert list(map(comparable,actual)) == sorted(map(comparable,expected),
+                key=lambda p:(p['last_activity_at'],p['id']),reverse=True)
             assert {r['workflow_status'] for r in actual}=={'Draft','In progress','Ready to evaluate','Evaluated','Approved','Deferred','Needs review'}
             assert all(r['estimated_budget']=='99999999999999.99' for r in actual)
     finally:

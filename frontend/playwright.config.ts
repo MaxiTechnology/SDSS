@@ -4,7 +4,7 @@ export default defineConfig({
   outputDir: "test-results/pages",
   use: {
     baseURL: "http://127.0.0.1:5173",
-    channel: "chrome",
+    ...(process.env.CHROME_BIN ? {launchOptions:{executablePath:process.env.CHROME_BIN}} : {channel:"chrome"}),
     viewport: { width: 1440, height: 1000 },
   },
   webServer: {

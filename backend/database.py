@@ -340,6 +340,9 @@ def migrate(connection):
         if not connection.execute("SELECT 1 FROM sdss_migrations WHERE version = 18").fetchone():
             migration = Path(__file__).with_name('migrations') / '018_team_management.sql'
             connection.execute(migration.read_text(encoding='utf-8'))
+        if not connection.execute("SELECT 1 FROM sdss_migrations WHERE version = 19").fetchone():
+            migration = Path(__file__).with_name('migrations') / '019_feedback.sql'
+            connection.execute(migration.read_text(encoding='utf-8'))
 
 if __name__ == "__main__":
     try:

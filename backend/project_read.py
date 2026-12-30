@@ -53,7 +53,9 @@ class ProjectRead:
         eligible=[s for s in self.eligibility_rows(eligibility_fn,criteria) if s['eligibility']=='eligible']
         if len(eligible)<2:raise HTTPException(422,'At least two eligible suppliers are required for the evaluation matrix.')
         selected=[c for c in criteria['configuration']['criteria'] if c['selected']]
-        return criteria,eligible,selected,matrix_token(criteria,self.get('weights'),eligible)
+        matrix = self.get('matrix')
+        return criteria,eligible,selected,matrix_token(criteria,self.get('weights'),eligible,
+                                                      matrix and matrix['context'])
 
 
 def load(connection,project_id,parts):

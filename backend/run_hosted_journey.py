@@ -83,7 +83,7 @@ def run():
     with database.connect() as c:
         database.migrate(c)
         hosted.verify(c)
-    print("Verified hosted initialization, TLS, migrations 1-18, replay, role and RLS guard.",flush=True)
+    print("Verified hosted initialization, TLS, migrations 1-19, replay, role and RLS guard.",flush=True)
 
     def browser():
         return httpx.Client(base_url=ORIGIN,headers={'Origin':ORIGIN,'Connection':'close'},verify=verify,trust_env=False,timeout=25)
@@ -116,6 +116,14 @@ def run():
         assert anon.get(base,headers={'X-SDSS-Hosted-Demo':hosted.MODE}).status_code==401
         assert anon.post('/api/auth/login',headers={'Origin':'https://foreign.invalid'},json=dict(username='owner',password=passwords['owner'])).status_code==403
         owner,other,admin=map(sign,('owner','other','operator'))
+        feedback = owner.post('/api/feedback',json=dict(request_id=str(uuid4()),category='Question',
+            subject='Synthetic hosted question',message='Can I compare these offers?',rating=5))
+        assert feedback.status_code==201
+        review_path='/api/admin/feedback/'+feedback.json()['id']
+        assert other.get(review_path).status_code==owner.get(review_path).status_code==403
+        submission=admin.get(review_path).json()
+        assert submission['rating']==5
+        assert admin.patch(review_path,json=dict(status='Closed',expected_updated_at=submission['updated_at'])).status_code==200
         assert owner.get(base+'/revenue').status_code==owner.get('/api/auth/users').status_code==403
         assert admin.get('/api/auth/users').status_code==200
         assert other.get(team).status_code==402
@@ -185,6 +193,8 @@ def run():
         assert owner.post(project+'/weights/ai/suggest',json=payload).status_code==429
         print("Verified hosted SPA, login, owner rotation, CSRF, origin, roles, seats, isolation, simulation, invoices, metrics and AI quota.",flush=True)
     with serve(cert,key,verify):
+        assert admin.get(review_path).json()['status']=='Closed'
+        print("Verified local academic feedback persistence and administrator restrictions after restart.")
         assert owner.get(project).status_code==200
         assert owner.get(base).json()['subscription']['plan']=='business'
         assert owner.get(invoice).status_code==200
