@@ -262,6 +262,8 @@ Verification: strict output/schema tests, context allowlist checks, structured-p
 
 ## AI ranking recommendations
 
+See [Ranking recommendation reliability](docs/software-engineering/07-ranking-recommendations.md) for the structured response contract, privacy controls, retry behavior and verification steps.
+
 After calculating a current TOPSIS ranking, an authorized user may request an optional AI explanation. The provider receives anonymous criterion references for verified advantages, their approved weights and applicable saved-scenario outcomes with anonymous references. Supplier names and IDs, criterion labels, raw and normalized evaluation values, ranking scores and free-text project or scenario details are not sent. The derived facts still convey relative performance, so use synthetic data for this demonstration.
 
 The model selects up to three anonymized criteria from locally verified, positively weighted advantages of the top supplier over the next-ranked eligible supplier. The backend identifies the supplier directly, validates the selected criteria and ensures a highest-weighted advantage is included before building explanations and trade-offs from the saved evaluation. It does not display free-form AI claims. Tied leaders are presented without choosing one. Responses may contain criterion references or complete candidate objects; echoed weights must match. A single JSON Markdown fence is accepted; malformed JSON, duplicate keys, unexpected fields and unsupported selections are rejected. Saved sensitivity outcomes are provided as anonymous context but are not included in the generated comparison.
