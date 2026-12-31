@@ -53,7 +53,15 @@ export function Rankings({projectId,allowExplanation}:{projectId:string;allowExp
    if(version!==requestVersion.current)return;
    if(result.ranking_id!==run.id||result.ranking_stale){cache.delete(projectId);setRun({...run,stale:true});setRecommendationError('The ranking changed. Recalculate rankings before generating a new recommendation.');}
    else{cache.set(projectId,result);setRecommendation(result);}
-  }catch(e){if(version===requestVersion.current){if(e instanceof ApiError&&e.status===409){cache.delete(projectId);setRun({...run,stale:true});}setRecommendationError(e instanceof Error?e.message:'Could not generate the AI recommendation.');}}
+  }catch(e){
+   if(version===requestVersion.current){
+    // An in-flight duplicate leaves the current result usable. Treat unknown conflicts conservatively.
+    if(e instanceof ApiError&&e.status===409&&e.code!=='recommendation_busy'){
+     cache.delete(projectId);setRun({...run,stale:true});
+    }
+    setRecommendationError(e instanceof Error?e.message:'Could not generate the AI recommendation.');
+   }
+  }
   finally{if(version===requestVersion.current)setGenerating(false);}
  }
  return <section className="supplier-page rankings-page"><h2>Ranking results</h2>{error&&<p role="alert" className="error">{error}</p>}{run&&<>

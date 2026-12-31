@@ -142,6 +142,34 @@ test('AI recommendation retries failures and retains only current rankings witho
  expect(await page.evaluate(()=>Object.keys(sessionStorage).filter(key=>key.startsWith('sdss-recommendations:')))).toEqual([]);
 });
 
+test('a busy recommendation keeps the current TOPSIS result usable until manual retry',async({page})=>{
+ let calls=0;
+ await page.route('**/api/projects**',route=>{
+  const url=route.request().url();
+  if(url.endsWith('/rankings/recommendation')){
+   calls++;
+   if(calls===1)return route.fulfill({status:409,headers:{'X-SSDSS-Error-Code':'recommendation_busy'},
+    json:{detail:'Another recommendation is in progress. Wait for it to finish, then try again.'}});
+   return route.fulfill({json:{ranking_id:'r1',ranking_stale:false,recommendation_type:'supplier',
+    recommended_supplier:'Supplier A',ranking_position:1,topsis_score:'0.800000',
+    next_best_supplier:'Supplier B',next_best_score:'0.600000',key_reasons:['Higher quality.'],
+    supplier_comparison:'Higher quality.',decision:'Review the result.'}});
+  }
+  if(url.endsWith('/rankings'))return route.fulfill({json:{id:'r1',created_at:'2026-11-17T10:00:00Z',stale:false,snapshot:{method:'TOPSIS',result:{rows:[{id:'a',name:'Supplier A',score:'0.8',rank:1},{id:'b',name:'Supplier B',score:'0.6',rank:2}]}}}});
+  return route.fulfill({json:{id:'p1',reference:'P1',name:'Test',currency:'USD'}});
+ });
+ await page.goto('/#/projects/p1/rankings');
+ await page.getByRole('button',{name:'Generate AI Recommendation'}).click();
+ await expect(page.getByRole('alert')).toContainText('Another recommendation is in progress');
+ await expect(page.getByRole('button',{name:'Continue to Final Decision'})).toBeEnabled();
+ const retry=page.getByRole('button',{name:'Try Again'});
+ await expect(retry).toBeEnabled();
+ expect(calls).toBe(1);
+ await retry.click();
+ await expect(page.getByText('Key Reasons for Recommendation')).toBeVisible();
+ expect(calls).toBe(2);
+});
+
 test('a concurrent ranking change disables retry until rankings are recalculated',async({page})=>{
  await page.route('**/api/projects**',route=>{
   const url=route.request().url();

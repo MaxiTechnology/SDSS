@@ -9,7 +9,7 @@ function clearStoredRecommendations(){
   }catch(error){console.warn('Could not clear recommendation storage.',error);}
 }
 export function setCsrfToken(value:string|null){csrfToken=value;}
-export class ApiError extends Error { constructor(message:string,public status:number){super(message);} }
+export class ApiError extends Error { constructor(message:string,public status:number,public code?:string){super(message);} }
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   let r: Response;
   const headers=new Headers(options?.headers);
@@ -40,6 +40,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
           ? "The server is temporarily unavailable. Check that the backend is running, then try again."
           : "Please check your entries and try again.",
       r.status,
+      r.headers.get('X-SSDSS-Error-Code') ?? undefined,
     );
   }
   if(!['GET','HEAD','OPTIONS'].includes((options?.method??'GET').toUpperCase()))window.dispatchEvent(new Event('sdss-data-changed'));
