@@ -1,6 +1,39 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {api} from './api';
 import {roleName,useAuth} from './auth';
+import {SupportIcon} from './support';
+
+export const utilityTitles = {
+ '/help': 'Help & Getting Started',
+ '/feedback': 'Feedback & Support',
+};
+type UtilityPath = keyof typeof utilityTitles;
+
+function HeaderUtilities({route,go}:{route:string;go:(path:string)=>boolean}){
+ const [tip,setTip]=useState<UtilityPath|null>(null);
+ useEffect(()=>{
+  if(!tip)return;
+  function dismiss(event:KeyboardEvent){if(event.key==='Escape')setTip(null);}
+  document.addEventListener('keydown',dismiss);
+  return ()=>document.removeEventListener('keydown',dismiss);
+ },[tip]);
+
+ return <div className="header-utilities">
+  {(['/help','/feedback'] as const).map(path=>{
+   const label=utilityTitles[path];
+   return <div key={path} className="header-utility"
+    onPointerEnter={event=>{if(event.pointerType!=='touch')setTip(path);}}
+    onPointerLeave={event=>{if(!event.currentTarget.querySelector(':focus-visible'))setTip(null);}}>
+    <button type="button" aria-label={label} aria-current={route===path?'page':undefined}
+     onFocus={()=>setTip(path)} onBlur={()=>setTip(null)}
+     onClick={()=>{setTip(null);if(route!==path)go(path);}}>
+     <SupportIcon index={path==='/help'?10:11}/>
+    </button>
+    {tip===path&&<span role="tooltip" className="utility-tooltip">{label}</span>}
+   </div>;
+  })}
+ </div>;
+}
 
 type Category='projects'|'suppliers'|'evaluations'|'reports';
 type Result={name:string;reference:string;project_name?:string;project_id:string;record_id:string};
@@ -13,7 +46,7 @@ const categories: {key:Category;label:string}[]=[
  {key:'reports',label:'Reports'},
 ];
 
-export function TopNavigation({panel,setPanel,closeAccounts,go}:{panel:Panel;setPanel:(value:Panel)=>void;closeAccounts:()=>void;go:(path:string,category?:Category)=>boolean}){
+export function TopNavigation({route,panel,setPanel,closeAccounts,go}:{route:string;panel:Panel;setPanel:(value:Panel)=>void;closeAccounts:()=>void;go:(path:string,category?:Category)=>boolean}){
  const {user}=useAuth();
  const [query,setQuery]=useState(''),[results,setResults]=useState<Results|null>(null);
  const [loading,setLoading]=useState(false),[error,setError]=useState(false),[attempt,setAttempt]=useState(0),[highlight,setHighlight]=useState(-1);
@@ -93,7 +126,13 @@ export function TopNavigation({panel,setPanel,closeAccounts,go}:{panel:Panel;set
  }
  function shortcut(path:string){if(go(path)){setPanel(null);workspaceButton.current?.focus();}}
  return <>
-  <div ref={search} className={`top-search${mobileSearch?' mobile-search-open':''}`}>
+  <div ref={search} className={`top-search${mobileSearch?' mobile-search-open':''}`}
+   onBlur={event=>{
+    if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget)){
+     setMobileSearch(false);
+     if(panel==='search')setPanel(null);
+    }
+   }}>
    <button ref={mobileButton} type="button" className="mobile-search-trigger" aria-label="Open search" onClick={()=>{setMobileSearch(true);openSearch();setTimeout(()=>input.current?.focus(),0);}}>⌕</button>
    <div className="global-search">
     <span aria-hidden="true" className="search-symbol">⌕</span>
@@ -114,8 +153,9 @@ export function TopNavigation({panel,setPanel,closeAccounts,go}:{panel:Panel;set
     </section>)}
    </div>}
   </div>
-  <div ref={workspace} className="workspace-control">
-   <button ref={workspaceButton} type="button" className="workspace-trigger" aria-haspopup="menu" aria-expanded={panel==='workspace'} onClick={()=>{closeAccounts();setPanel(panel==='workspace'?null:'workspace');}}>Shared Workspace <span aria-hidden="true">⌄</span></button>
+  <div ref={workspace} className="workspace-control"
+   onBlur={event=>{if(panel==='workspace'&&!event.currentTarget.contains(event.relatedTarget))setPanel(null);}}>
+   <button ref={workspaceButton} type="button" className="workspace-trigger" aria-label="Shared Workspace" aria-haspopup="menu" aria-expanded={panel==='workspace'} onClick={()=>{closeAccounts();setPanel(panel==='workspace'?null:'workspace');}}><span><span className="workspace-prefix">Shared </span>Workspace</span> <span aria-hidden="true">⌄</span></button>
    {panel==='workspace'&&<div ref={workspaceMenu} className="workspace-menu account-menu" role="menu" aria-label="Shared Workspace options" onKeyDown={workspaceKeys} style={{left:workspacePosition?.left??0,top:workspacePosition?.top??0,visibility:workspacePosition?'visible':'hidden'}}>
     <div className="account-menu-identity"><b className="workspace-logo" aria-hidden="true">SS</b><span><strong>SSDSS</strong><small>Shared Workspace</small><small>{user.display_name} · {roleName(user.role)}</small></span></div>
     <button type="button" role="menuitem" onClick={()=>shortcut('/dashboard')}>Dashboard</button>
@@ -123,5 +163,6 @@ export function TopNavigation({panel,setPanel,closeAccounts,go}:{panel:Panel;set
     {user.role==='administrator'&&<button type="button" role="menuitem" onClick={()=>shortcut('/accounts')}>User Accounts</button>}
    </div>}
   </div>
+  <HeaderUtilities route={route} go={go}/>
  </>;
 }

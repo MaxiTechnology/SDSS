@@ -5,7 +5,7 @@ import {Billing,billingTitles,PlanContext,Upgrade,useBilling} from './billing';
 import {Accounts} from './accounts';
 import {TeamManagement} from './team';
 import {AccountMenu,ProfilePage} from './profile';
-import {TopNavigation} from './top-navigation';
+import {TopNavigation,utilityTitles} from './top-navigation';
 import {FeedbackForm,FeedbackManagement,GettingStarted,SupportIcon} from './support';
 import {confirmHeaderNavigation} from './unsaved-changes';
 import { Dashboard, WORKFLOW_STATUSES } from './dashboard';
@@ -86,8 +86,8 @@ function App() {
   const accountView=route==="/accounts";
   const profileView=route==="/profile"||route==="/profile/photo"||route==="/profile/security";
   const workspaceInfo:Record<string,{title:string;subtitle:string}>= {
-    '/feedback':{title:'Feedback & Support',subtitle:'Send a question, report a problem or suggest an improvement.'},
-    '/help':{title:'Help & Getting Started',subtitle:'Follow a supplier comparison from the first quote to the final decision.'},
+    '/feedback':{title:utilityTitles['/feedback'],subtitle:'Send a question, report a problem or suggest an improvement.'},
+    '/help':{title:utilityTitles['/help'],subtitle:'Follow a supplier comparison from the first quote to the final decision.'},
     '/feedback-management':{title:'Feedback Management',subtitle:'Review submissions from all workspaces and track their status.'},
     '/team':{title:'Team Management',subtitle:'Invite colleagues and manage access to this workspace.'},
     '/suppliers':{title:'Suppliers',subtitle:'Find and manage supplier entries across purchasing projects.'},
@@ -96,7 +96,7 @@ function App() {
     '/reports':{title:'Reports',subtitle:'Search saved decision versions and download their reports.'},
   };
   const workspaceView=Object.prototype.hasOwnProperty.call(workspaceInfo,route);
-  const navPaths=['/dashboard','/','/suppliers','/criteria','/evaluations','/reports','/accounts','/subscription','/revenue','/team','/help','/feedback','/feedback-management'];
+  const navPaths=['/dashboard','/','/suppliers','/criteria','/evaluations','/reports','/accounts','/subscription','/revenue','/team','/feedback-management'];
   const [items, setItems] = useState<Project[]>([]);
   const [hasList, setHasList] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -298,10 +298,10 @@ function App() {
         </button>
         <p className="suite">PROCUREMENT SUITE</p>
         <nav className="main-navigation" aria-label="Main navigation">
-          {[0,1,2,3,4,5,7,...(billing.data?.can_manage_team?[9]:[]),10,11,...(canManage?[8,12]:[]),6].map(i => {
+          {[0,1,2,3,4,5,7,...(billing.data?.can_manage_team?[9]:[]),...(canManage?[8,10]:[]),6].map(i => {
             const v=["Dashboard","Purchasing Projects","Suppliers","Criteria & Weighting",
               "Evaluations","Reports","User Accounts","Plans & Billing","Revenue & Subscriptions","Team Management",
-              "Help & Getting Started","Feedback & Support","Feedback Management"][i];
+              "Feedback Management"][i];
             return (
             <button
               aria-current={navigationActive(i)?"page":undefined}
@@ -315,7 +315,7 @@ function App() {
               className={navigationActive(i)?"active":""}
               onClick={() => route==='/feedback'?goFromHeader(navPaths[i]):go(navPaths[i])}
             >
-              {i>=10?<SupportIcon index={i}/>:i<7?<Icon n={14+i}/>:<span className="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">{i===9?<><circle cx="9" cy="8" r="3.5"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 5v2"/></>:i===7?<><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h5"/></>:<path d="M3 3v18h18M8 17v-6m5 6V5m5 12V8"/>}</svg></span>}
+              {i===10?<SupportIcon index={12}/>:i<7?<Icon n={14+i}/>:<span className="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">{i===9?<><circle cx="9" cy="8" r="3.5"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 5v2"/></>:i===7?<><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h5"/></>:<path d="M3 3v18h18M8 17v-6m5 6V5m5 12V8"/>}</svg></span>}
               <span className="nav-label">{v}</span>
               <span className="nav-tooltip" role="tooltip" id={`nav-tooltip-${i}`}>{i===6&&!canManage ? `${v} — Administrator access only` : v}</span>
             </button>
@@ -330,7 +330,7 @@ function App() {
               <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /><path d={sidebarCollapsed ? "m13 9 3 3-3 3" : "m16 9-3 3 3 3"} />
             </svg>
           </button>
-          <TopNavigation panel={headerPanel} setPanel={setHeaderPanel} closeAccounts={()=>setAccountMenu(null)} go={goFromHeader}/>
+          <TopNavigation route={route} panel={headerPanel} setPanel={setHeaderPanel} closeAccounts={()=>setAccountMenu(null)} go={goFromHeader}/>
           <AccountMenu location="header" open={accountMenu} setOpen={openAccount} go={go} collapsed={false}/>
         </header>
         <main className={formView ? "form-page" : "list-page"}>

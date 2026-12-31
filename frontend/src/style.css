@@ -1721,7 +1721,37 @@ dialog { color:var(--color-text); border:1px solid var(--color-border); border-r
 }
 
 /* Global search and shared workspace */
-.workspace > header { position: relative; }
+.workspace > header { position: relative; flex-wrap: nowrap; }
+.header-utilities { display: flex; flex: none; gap: var(--space-1); }
+.header-utility { position: relative; }
+.header-utility button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--color-deep-blue);
+  background: transparent;
+}
+.header-utility svg { width: 22px; height: 22px; }
+.header-utility button:hover, .header-utility button:focus-visible { background: var(--color-page); }
+.header-utility button[aria-current] { color: white; background: var(--color-primary); }
+.header-utility button:focus-visible { outline-offset: 1px; }
+.utility-tooltip {
+  position: absolute;
+  z-index: 99;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  color: white;
+  background: var(--color-navy);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--shadow-card);
+}
+/* Keep the pointer over the trigger while moving across the gap to its tip. */
+.utility-tooltip::before { content: ""; position: absolute; inset: -6px 0 100%; }
 .top-search { position: relative; flex: 1 1 220px; max-width: 448px; min-width: 0; }
 .workspace > header .global-search { display: flex; width: 100%; max-width: none; padding: 4px 10px; }
 .global-search:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
@@ -1737,9 +1767,15 @@ dialog { color:var(--color-text); border:1px solid var(--color-border); border-r
 .search-results button strong, .search-results button small { display: block; overflow-wrap: anywhere; }
 .search-results button small { margin-top: 3px; color: var(--color-muted); }
 .workspace-control { position: relative; margin-left: auto; flex: none; }
-.workspace-trigger { color: var(--color-text); background: var(--color-page); white-space: nowrap; }
+.workspace-trigger { min-height: 44px; padding: 0 12px; color: var(--color-text); background: var(--color-page); white-space: nowrap; }
+.account-control-header { flex: none; max-width: 220px; }
 .workspace-menu { position: fixed; }
 .workspace-logo { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 8px; background: var(--color-navy); color: white; }
+@media(max-width:1100px) {
+  .workspace > header { padding-inline: 16px; gap: 8px; }
+  .workspace-trigger { font-size: 12px; padding: 8px; }
+  .account-control-header { padding-inline: 4px; }
+}
 @media(max-width:1023px) {
   .account-control-header .account-control-name { display: none; }
 }
@@ -1750,5 +1786,16 @@ dialog { color:var(--color-text); border:1px solid var(--color-border); border-r
   .workspace > header .top-search.mobile-search-open .global-search { display: flex; position: fixed; z-index: 102; top: 8px; left: 8px; width: calc(100vw - 16px); background: var(--color-page); }
   .mobile-search-open .mobile-search-close { display: inline-flex; }
   .search-results { position: fixed; top: 64px; left: 8px; width: calc(100vw - 16px); max-height: calc(100vh - 72px); }
-  .workspace-trigger { font-size: 12px; padding: 8px; }
+  .mobile-search-trigger { width: 44px; height: 44px; }
+}
+@media(max-width:420px), (min-width:768px) and (max-width:810px) {
+  .account-control-header { width: 44px; padding-inline: 2px; }
+  .account-control-header .account-chevron { display: none; }
+}
+@media(max-width:420px) {
+  .workspace > header { gap: 6px; padding-inline: 8px; }
+  .utility-tooltip { left: auto; right: 0; transform: none; }
+}
+@media(max-width:359px) {
+  .workspace-prefix { display: none; }
 }
