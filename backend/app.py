@@ -1,7 +1,8 @@
+import logging
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Response, Request, Query, Depends
 from fastapi.responses import JSONResponse
@@ -717,12 +718,54 @@ def ai_reservation(project_id, operation, inputs, request_id=None):
         for key in keys:
             if not guard.execute('SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0))',
                                  (key,)).fetchone()[0]:
+                if operation == 'explanation':
+                    raise HTTPException(409, 'Another recommendation is in progress. Wait for it to finish, then try again.',
+                                        headers={'X-SSDSS-Error-Code': 'recommendation_busy'})
                 raise HTTPException(409, 'An AI request is already in progress. Wait for it to finish and reload.')
         yield
 
 
 @app.post('/api/projects/{project_id}/rankings/recommendation')
 def generate_ranking_recommendation(project_id: UUID, request: Request):
+    from cloudflare_ai import AIConnectionError, Failure
+    http_status = provider_code = hint = None
+    try:
+        return _ranking_recommendation(project_id, request)
+    except AIConnectionError as error:
+        # Never pass provider text, validation inputs or exception details to logs or clients.
+        failure = error.code if isinstance(error.code, Failure) else Failure.UNAVAILABLE
+        http_status, provider_code, hint = error.http_status, error.provider_code, error.hint
+        message = {
+            Failure.REJECTED: 'The AI service rejected this request. Contact your administrator.',
+            Failure.AUTH: 'AI access was denied. Contact your administrator.',
+            Failure.SERVICE: 'The AI service is temporarily unavailable. Please try again later.',
+            Failure.TIMEOUT: 'The AI request timed out. Please try again later.',
+            Failure.RATE_LIMIT: 'The AI usage limit was reached. Wait before trying again.',
+            Failure.UNAVAILABLE: 'AI recommendations are temporarily unavailable. Please try again later.',
+            Failure.EVIDENCE: 'There is insufficient verified evidence. Review the saved evaluation before retrying.',
+        }.get(failure, 'The AI recommendation could not be verified. Please try again.')
+        code = failure.value
+        response = HTTPException(503, message + ' The TOPSIS ranking is unchanged.')
+    except HTTPException as error:
+        if error.status_code == 429:
+            code = 'academic_rate_limit'
+        elif error.status_code == 409:
+            busy = (error.headers or {}).get('X-SSDSS-Error-Code') == 'recommendation_busy'
+            code = 'recommendation_busy' if busy else 'ranking_stale'
+        else:
+            raise
+        response = error
+
+    correlation = uuid4().hex
+    logging.getLogger(__name__).warning(
+        'recommendation_failed code=%s request=%s http=%s provider_code=%s hint=%s',
+        code, correlation, http_status, provider_code, hint,
+    )
+    response.headers = {**(response.headers or {}), 'X-SSDSS-Request-ID': correlation}
+    raise response from None
+
+
+def _ranking_recommendation(project_id: UUID, request: Request):
     if request.headers.get('x-sdss-ai-consent') != 'cloudflare':
         raise HTTPException(422,'Confirm sharing anonymized ranking data with Cloudflare.')
     if billing.ai_mode() == 'offline':
@@ -759,15 +802,12 @@ def generate_ranking_recommendation(project_id: UUID, request: Request):
         sensitivity_scenarios = [scenario['snapshot'] for scenario in scenario_rows]
 
     with ai_reservation(project_id, 'explanation', [row['id'], project, sensitivity_scenarios]):
-        try:
-            billing.hosted.reserve_ai()
-            ai_result, context_data = recommendation.generate_recommendation(
-                project,
-                snapshot,
-                sensitivity_scenarios,
-            )
-        except cloudflare_ai.AIConnectionError as error:
-            raise HTTPException(503, str(error)) from None
+        billing.hosted.reserve_ai()
+        ai_result, context_data = recommendation.generate_recommendation(
+            project,
+            snapshot,
+            sensitivity_scenarios,
+        )
 
     # Recheck all ranking inputs after the external provider call.
     with database.connect() as connection:

@@ -80,11 +80,32 @@ print(client.post(path,json=request).status_code,len(calls))
     print('parent + new UUID + second process: 200/409/409, one upstream call; explicit next revision made call two')
 
 
-def test_explanation_reservation_released_on_failure(demo_schema, monkeypatch):
+def test_explanation_reservation_released_on_failure(demo_schema, monkeypatch, caplog):
     demo.seed(demo_schema)
+    with database.connect() as connection:
+        versions=connection.execute('SELECT version FROM sdss_migrations ORDER BY version').fetchall()
+        assert [row['version'] for row in versions]==list(range(1,20))
     client=sign('demo-business',demo_schema,False)
     project=client.get('/api/projects').json()[0]['id']
-    path='/api/projects/'+project+'/rankings/recommendation'
+    base='/api/projects/'+project
+    path=base+'/rankings/recommendation'
+    run=client.get(base+'/rankings').json()
+    leader=run['snapshot']['result']['rows'][0]
+    saved=client.post(base+'/decisions',json={
+        'id':str(uuid4()), 'ranking_id':run['id'], 'expected_version':0,
+        'action':'approve', 'supplier_id':leader['id'], 'confirmed':True,
+    })
+    assert saved.status_code==200
+    report=base+'/decisions/'+saved.json()['id']+'/report'
+    def evidence():
+        records=[]
+        for endpoint in (base+'/rankings',base+'/weights/manual',base+'/decisions',report):
+            result=client.get(endpoint)
+            assert result.status_code==200
+            records.append(result.json())
+        return records
+    before=evidence()
+    assert before[1]['approved']
     client.headers['X-SDSS-AI-Consent']='cloudflare'
     monkeypatch.delenv('SDSS_AI_MODE',raising=False)
     monkeypatch.setattr(cloudflare_ai,'settings',lambda: {})
@@ -93,18 +114,52 @@ def test_explanation_reservation_released_on_failure(demo_schema, monkeypatch):
     def outage(*args,**kwargs):
         calls.append(1)
         entered.set()
-        assert release.wait(20)
-        raise cloudflare_ai.AIConnectionError('Synthetic timeout')
+        assert release.wait(35)
+        if len(calls)==1:
+            raise cloudflare_ai.AIConnectionError('private-test-marker', code=cloudflare_ai.Failure.TIMEOUT)
+        ref=json.loads(args[1][1]['content'])['reason_candidates'][0]['reference']
+        return json.dumps({'reason_criteria':[ref]})
     monkeypatch.setattr(cloudflare_ai,'generate',outage)
     with ThreadPoolExecutor(1) as pool:
         first=pool.submit(client.post,path)
         try:
             assert entered.wait(10)
-            assert client.post(path).status_code==409
+            busy=client.post(path)
+            assert busy.status_code==409
+            assert busy.headers['X-SSDSS-Error-Code']=='recommendation_busy'
+            assert 'in progress' in busy.json()['detail']
+            assert busy.headers['X-SSDSS-Request-ID'] in caplog.text
+            # Separate interpreter, authenticated session, same workspace, actor and ranking.
+            code = """
+import json, sys, billing, cloudflare_ai
+from test_billing import sign
+billing.demo_schema='synthetic'
+cloudflare_ai.settings=lambda: {}
+calls=[]
+def stub(*a,**kw):
+    calls.append(1)
+    raise cloudflare_ai.AIConnectionError('unexpected duplicate')
+cloudflare_ai.generate=stub
+secret,path=json.load(sys.stdin)
+client=sign('demo-business',secret,False)
+r=client.post(path,headers={'X-SDSS-AI-Consent':'cloudflare'})
+print(r.status_code,r.headers.get('X-SSDSS-Error-Code'),len(calls))
+"""
+            child=subprocess.run([sys.executable,'-c',code],cwd=Path(__file__).parent,
+                                 input=json.dumps([demo_schema,path]),text=True,
+                                 capture_output=True,timeout=25,check=True)
+            assert child.stdout.strip()=='409 recommendation_busy 0'
             assert len(calls)==1
         finally:
             release.set()
-        assert first.result().status_code==503
-    assert client.post(path).status_code==503
+        failure=first.result()
+        assert failure.status_code==503 and 'timed out' in failure.json()['detail']
+        assert 'private-test-marker' not in failure.text+caplog.text
+        assert 'provider_timeout' in caplog.text and 'recommendation_busy' in caplog.text
+        assert failure.headers['X-SSDSS-Request-ID'] != busy.headers['X-SSDSS-Request-ID']
+    assert evidence()==before
+    retry=client.post(path)
+    assert retry.status_code==200 and retry.json()['topsis_score']==leader['score']
     assert len(calls)==2
-    print('explanations: concurrent 409, leader 503, explicit retry 503, two calls total')
+    assert evidence()==before
+    print('explanations: busy 409 in both processes, leader 503, manual retry 200, two calls total')

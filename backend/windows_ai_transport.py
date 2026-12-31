@@ -1,4 +1,5 @@
 """Optional WSL transport through the Windows system proxy. No server or files."""
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -18,18 +19,33 @@ try {
     $handler.AllowAutoRedirect = $false
     $client = [Net.Http.HttpClient]::new($handler)
     $client.Timeout = [TimeSpan]::FromSeconds(30)
-    $client.MaxResponseContentBufferSize = 1048576
     $client.DefaultRequestHeaders.Authorization = [Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $data.token)
     $body = [Net.Http.StringContent]::new($data.body,[Text.Encoding]::UTF8,'application/json')
-    $response = $client.PostAsync($uri,$body).GetAwaiter().GetResult()
+    $request = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post,$uri)
+    $request.Content = $body
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $response = $client.SendAsync($request,[Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
     [Console]::WriteLine([int]$response.StatusCode)
-    if ($response.IsSuccessStatusCode) {
-        $bytes = $response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
-        [Console]::OpenStandardOutput().Write($bytes,0,$bytes.Length)
+    # Private pipe only. Read one extra byte so Python rejects truncated JSON.
+    $limit = if ($response.IsSuccessStatusCode) { 1048577 } else { 8193 }
+    $stream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+    $bytes = [byte[]]::new($limit)
+    $used = 0
+    while ($used -lt $limit) {
+        $remaining = 30000 - $timer.ElapsedMilliseconds
+        $read = $stream.ReadAsync($bytes,$used,($limit - $used))
+        if ($remaining -le 0 -or -not $read.Wait([int]$remaining)) { exit 2 }
+        $count = $read.GetAwaiter().GetResult()
+        if ($count -eq 0) { break }
+        $used += $count
     }
+    [Console]::OpenStandardOutput().Write($bytes,0,$used)
 } catch [System.OperationCanceledException] { exit 2 }
 catch { exit 1 }
-finally { if ($client) { $client.Dispose() } }
+finally {
+    if ($response) { $response.Dispose() }
+    if ($client) { $client.Dispose() }
+}
 """
 
 
@@ -49,11 +65,15 @@ def post(request):
         )
     except subprocess.TimeoutExpired:
         raise TimeoutError from None
-    if result.returncode==2:
-        raise TimeoutError
     status, _, content = result.stdout.partition(b'\n')
-    if result.returncode or not status.strip().isdigit():
+    status = status.strip()
+    valid_status = len(status) == 3 and status.isdigit() and 100 <= int(status) <= 599
+    if valid_status and not 200 <= int(status) < 300:
+        # Keep a known rejection status even if reading its optional body failed.
+        raise HTTPError('https://api.cloudflare.com', int(status), 'Cloudflare request failed',
+                        None, io.BytesIO(content if not result.returncode else b''))
+    if result.returncode == 2:
+        raise TimeoutError
+    if result.returncode or not valid_status:
         raise OSError('Windows HTTPS connection failed.')
-    if int(status)!=200:
-        raise HTTPError('https://api.cloudflare.com',int(status),'Cloudflare request failed',None,None)
     return content

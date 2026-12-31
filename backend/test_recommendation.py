@@ -124,9 +124,9 @@ def test_generation_sends_only_anonymous_derived_data_and_restores_names(monkeyp
     }
     monkeypatch.setattr(cloudflare_ai, "settings", lambda: {})
 
-    def generate(config, messages, max_tokens):
+    def generate(config, messages, max_tokens, *, schema):
         context = json.loads(messages[1]["content"])
-        payload = json.dumps(context)
+        payload = json.dumps([context, schema])
         for secret in ("private-supplier-id", "Confidential Alpha", "Private scenario",
                        "Private category", '"100"', '"120"', '"price"'):
             assert secret not in payload
@@ -236,8 +236,9 @@ def test_model_can_select_a_verified_advantage_outside_top_three(monkeypatch):
     snapshot["weights"].update(price="40", quality="30")
     monkeypatch.setattr(cloudflare_ai, "settings", lambda: {})
 
-    def generate(config, messages, max_tokens):
+    def generate(config, messages, max_tokens, *, schema):
         context = json.loads(messages[1]["content"])
+        assert schema["properties"]["reason_criteria"]["items"] == {"type": "string"}
         assert [fact["reference"] for fact in context["reason_candidates"]] == ["C1", "C2", "C3", "C4"]
         return '{"reason_criteria":["C4"]}'
 
@@ -284,7 +285,7 @@ def test_rejects_competitor_advantage_as_a_reason(monkeypatch):
         recommendation.generate_recommendation({}, snapshot, [])
 
 
-def test_recommendation_endpoint_uses_saved_ranking_and_handles_failures(monkeypatch):
+def test_recommendation_endpoint_uses_saved_ranking_and_handles_failures(monkeypatch, caplog):
     import app as application
     from contextlib import nullcontext
     # This unit fixture has no PostgreSQL connection. DB contention is covered
@@ -371,16 +372,56 @@ def test_recommendation_endpoint_uses_saved_ranking_and_handles_failures(monkeyp
         matrix["revision"] = 2
         return json.dumps(response)
     monkeypatch.setattr(cloudflare_ai, "generate", change_matrix_during_generation)
-    assert client.post(url).status_code == 409
+    changed = client.post(url)
+    assert changed.status_code == 409 and "X-SSDSS-Error-Code" not in changed.headers
+    assert "ranking_stale" in caplog.text
     matrix["revision"] = 1
 
-    monkeypatch.setattr(cloudflare_ai, "generate", lambda *args, **kwargs: "not JSON")
-    assert client.post(url).status_code == 503
+    for raw, code in [
+        ("private-marker", "response_json"),
+        ('{"claim":"private-marker"}', "response_schema"),
+        ('{"reason_criteria":["private-marker"]}', "unsupported_reference"),
+        ('{"reason_criteria":[{"reference":"C1","weight_percent":60}]}', "weight_format"),
+        ('{"reason_criteria":[{"reference":"C1","weight_percent":"50"}]}', "weight_value"),
+    ]:
+        caplog.clear()
+        monkeypatch.setattr(cloudflare_ai, "generate", lambda *args, **kwargs: raw)
+        rejected = client.post(url)
+        assert rejected.status_code == 503
+        assert "try again" in rejected.json()["detail"]
+        correlation = rejected.headers["X-SSDSS-Request-ID"]
+        assert f"code={code} request={correlation}" in caplog.text
+        for private in ("private-marker", "Confidential Alpha", str(project_id)):
+            assert private not in caplog.text + rejected.text
 
     def fail(*args, **kwargs):
         raise cloudflare_ai.AIConnectionError("Synthetic provider outage.")
     monkeypatch.setattr(cloudflare_ai, "generate", fail)
-    assert client.post(url).status_code == 503
+    outage = client.post(url)
+    assert outage.status_code == 503 and "Synthetic provider outage" not in outage.text
+    assert "provider_unavailable" in caplog.text
+
+    def rejected_request(*args, **kwargs):
+        import io
+        from urllib.error import HTTPError
+        body = b'{"errors":[{"code":3003,"message":"private-marker response_format"}]}'
+        raise cloudflare_ai._http_failure(HTTPError("fixture", 400, "private-marker", None, io.BytesIO(body)))
+
+    caplog.clear()
+    monkeypatch.setattr(cloudflare_ai, "generate", rejected_request)
+    rejected = client.post(url)
+    assert rejected.status_code == 503 and "rejected this request" in rejected.json()["detail"]
+    assert "code=request_rejected" in caplog.text
+    assert "http=400 provider_code=3003 hint=response_format" in caplog.text
+    assert "private-marker" not in rejected.text + caplog.text
+    assert "response_format" not in rejected.text and "3003" not in rejected.text
+
+    def limit():
+        raise application.HTTPException(429, "Please wait.", headers={"Retry-After": "60"})
+    monkeypatch.setattr(application.billing.hosted, "reserve_ai", limit)
+    limited = client.post(url)
+    assert limited.status_code == 429 and limited.headers["Retry-After"] == "60"
+    assert "academic_rate_limit" in caplog.text
     assert snapshot == original_snapshot
 
 
